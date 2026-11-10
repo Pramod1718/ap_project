@@ -14,26 +14,10 @@ export default function CustomerDashboard() {
   const [signingOut, setSigningOut] = useState(false);
   const [startingShopping, setStartingShopping] = useState(false);
   const [customerId, setCustomerId] = useState("");
+  const [sessionStatus, setSessionStatus] = useState("");
   const [sessionMessage, setSessionMessage] = useState("");
 
-  useEffect(() => {
-    const checkUser = async () => {
-      const supabase = createClient();
-      const { data, error } = await supabase.auth.getUser();
-
-      if (error || !data.user) {
-        router.replace("/login");
-        return;
-      }
-
-      setEmail(data.user.email ?? "");
-      setLoading(false);
-    };
-
-    checkUser();
-  }, [router]);
-
-  const handleStartShopping = async () => {
+  async function startShopping() {
     setStartingShopping(true);
     setSessionMessage("");
 
@@ -45,6 +29,8 @@ export default function CustomerDashboard() {
       );
 
       if (error) {
+        setCustomerId("");
+        setSessionStatus("");
         setSessionMessage(error.message);
         return;
       }
@@ -53,6 +39,8 @@ export default function CustomerDashboard() {
       const code = session?.session_code;
 
       if (!code) {
+        setCustomerId("");
+        setSessionStatus("");
         setSessionMessage(
           "Your shopping ID could not be retrieved. Please try again."
         );
@@ -60,15 +48,49 @@ export default function CustomerDashboard() {
       }
 
       setCustomerId(String(code));
+      setSessionStatus(session.status ?? "active");
+
       setSessionMessage(
-        "Your shopping session is ready. You can use this ID today."
+        "Your shopping ID is ready. You can use it today."
       );
     } catch {
       setSessionMessage("Something went wrong. Please try again.");
     } finally {
       setStartingShopping(false);
     }
-  };
+  }
+
+  useEffect(() => {
+    let active = true;
+
+    async function checkUser() {
+      const supabase = createClient();
+
+      const { data, error } = await supabase.auth.getUser();
+
+      if (!active) return;
+
+      if (error || !data.user) {
+        router.replace("/login");
+        return;
+      }
+
+      setEmail(data.user.email ?? "");
+
+      // Automatically create or retrieve today's shopping session.
+      await startShopping();
+
+      if (active) {
+        setLoading(false);
+      }
+    }
+
+    checkUser();
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   const handleLogout = async () => {
     setSigningOut(true);
@@ -89,9 +111,14 @@ export default function CustomerDashboard() {
   if (loading) {
     return (
       <main className="min-h-screen flex items-center justify-center bg-[#F7F5EE]">
-        <p className="text-[#173B2F] font-medium">
-          Loading your PocketMart dashboard...
-        </p>
+        <div className="text-center">
+          <p className="text-[#173B2F] font-semibold">
+            Loading your PocketMart dashboard...
+          </p>
+          <p className="text-sm text-[#6B756D] mt-2">
+            Preparing your shopping ID.
+          </p>
+        </div>
       </main>
     );
   }
@@ -145,33 +172,41 @@ export default function CustomerDashboard() {
 
           <div className="mt-5 pt-5 border-t border-[#B6A58A]/30">
             <p className="text-sm text-[#6B756D]">
-              Your Customer ID
+              Your Daily Customer ID
             </p>
 
             {customerId ? (
-              <p className="text-4xl font-bold text-[#355E3B] mt-2">
-                {customerId}
-              </p>
+              <>
+                <p className="text-5xl font-bold text-[#355E3B] mt-3">
+                  {customerId}
+                </p>
+
+                <p className="text-sm text-[#355E3B] font-medium mt-2">
+                  Shopping session: {sessionStatus}
+                </p>
+              </>
             ) : (
-              <p className="text-lg font-semibold mt-1">
-                Not assigned yet
+              <p className="text-lg font-semibold mt-2">
+                {startingShopping
+                  ? "Assigning your ID..."
+                  : "ID not available"}
               </p>
             )}
 
-            <p className="text-xs text-[#8A8F88] mt-2">
-              Your daily ID is assigned when you start shopping.
+            <p className="text-xs text-[#8A8F88] mt-3">
+              Your ID is valid for today's shopping session.
             </p>
 
             <button
-              onClick={handleStartShopping}
+              onClick={startShopping}
               disabled={startingShopping}
               className="mt-5 rounded-full bg-[#355E3B] text-white px-7 py-3 font-semibold hover:bg-[#173B2F] disabled:opacity-50 disabled:cursor-not-allowed transition"
             >
               {startingShopping
-                ? "Starting your session..."
+                ? "Preparing your ID..."
                 : customerId
-                  ? "Refresh Today's Shopping ID"
-                  : "Start Shopping"}
+                  ? "Refresh Today's ID"
+                  : "Try Again"}
             </button>
 
             {sessionMessage && (
