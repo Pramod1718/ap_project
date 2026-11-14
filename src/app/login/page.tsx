@@ -113,7 +113,6 @@ export default function CustomerLoginPage() {
 
       setSuccessMessage("Login successful! Opening your dashboard...");
 
-      // Full navigation allows the server to read the updated auth cookies.
       window.location.assign("/customer/dashboard");
     } catch (error) {
       console.error("PocketMart login error:", error);
@@ -143,7 +142,7 @@ export default function CustomerLoginPage() {
         cleanEmail,
         {
           redirectTo:
-            "https://pocketmart-edyb5px63-pramod1718.vercel.app/reset-password",
+            "https://pocketmart-pramod1718.vercel.app/reset-password",
         }
       );
 
@@ -378,4 +377,3 @@ export default function CustomerLoginPage() {
     </main>
   );
 }
-  
