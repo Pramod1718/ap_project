@@ -1,13 +1,14 @@
 
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 
 export default function ResetPasswordPage() {
   const supabase = createClient();
   const router = useRouter();
+  const sessionCheck = useRef<Promise<void> | null>(null);
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -18,51 +19,66 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    async function prepareResetSession() {
-      const url = new URL(window.location.href);
-      const code = url.searchParams.get("code");
+    if (!sessionCheck.current) {
+      sessionCheck.current = (async () => {
+        const url = new URL(window.location.href);
 
-      if (code) {
-        const { error } =
-          await supabase.auth.exchangeCodeForSession(code);
+        const urlError = url.searchParams.get("error_code");
+        const code = url.searchParams.get("code");
 
-        if (error) {
+        if (urlError) {
           setError(
-            "This reset link is invalid or expired. Please request a new password reset email."
+            "Your reset link is invalid or expired. Please request a fresh reset email."
           );
-          setCheckingSession(false);
           return;
         }
 
-        // Remove the one-time code from the browser URL.
-        window.history.replaceState(
-          {},
-          document.title,
-          "/reset-password"
-        );
-      }
+        if (code) {
+          const { error: exchangeError } =
+            await supabase.auth.exchangeCodeForSession(code);
 
-      const { data, error } = await supabase.auth.getSession();
+          if (exchangeError) {
+            setError(
+              "Unable to verify your reset link. Please request a fresh reset email."
+            );
+            return;
+          }
 
-      if (error || !data.session) {
-        setError(
-          "Your reset session is missing or expired. Please request a new reset email."
-        );
-      } else {
+          window.history.replaceState(
+            {},
+            document.title,
+            "/reset-password"
+          );
+        }
+
+        const { data, error: sessionError } =
+          await supabase.auth.getSession();
+
+        if (sessionError || !data.session) {
+          setError(
+            "Your reset session is missing or expired. Please request a new reset email."
+          );
+          return;
+        }
+
         setSessionReady(true);
-      }
-
-      setCheckingSession(false);
+      })();
     }
 
-    prepareResetSession();
+    sessionCheck.current
+      .catch(() => {
+        setError("Unable to verify your reset link. Please try again.");
+      })
+      .finally(() => {
+        setCheckingSession(false);
+      });
   }, [supabase]);
 
   async function handleReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    setMessage("");
     setError("");
+    setMessage("");
 
     if (password.length < 8) {
       setError("Password must contain at least 8 characters.");
@@ -76,28 +92,29 @@ export default function ResetPasswordPage() {
 
     setLoading(true);
 
-    const { error } = await supabase.auth.updateUser({
+    const { error: updateError } = await supabase.auth.updateUser({
       password,
     });
 
     setLoading(false);
 
-    if (error) {
-      setError(error.message);
+    if (updateError) {
+      setError(updateError.message);
       return;
     }
 
     setMessage("Your password has been changed successfully!");
-
-    await supabase.auth.signOut();
 
     setTimeout(() => {
       router.push("/login");
     }, 2000);
   }
 
+  const inputClass =
+    "w-full rounded-xl border border-[#B6A58A] bg-white px-4 py-3 text-base text-[#173B2F] placeholder:text-[#8A8173] outline-none focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]";
+
   return (
-    <main className="min-h-screen flex items-center justify-center bg-[#F7F5EE] px-5 py-10">
+    <main className="flex min-h-screen items-center justify-center bg-[#F7F5EE] px-5 py-10">
       <div className="w-full max-w-md rounded-3xl border border-[#B6A58A] bg-white p-8 shadow-lg">
         <h1 className="mb-2 text-3xl font-bold text-[#173B2F]">
           Reset Password
@@ -108,18 +125,19 @@ export default function ResetPasswordPage() {
         </p>
 
         {checkingSession ? (
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-[#173B2F]">
             Verifying your reset link...
           </p>
-        ) : error && !sessionReady ? (
+        ) : !sessionReady ? (
           <div>
             <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
               {error}
             </p>
+
             <button
               type="button"
               onClick={() => router.push("/login")}
-              className="mt-5 w-full rounded-xl bg-[#355E3B] px-5 py-3 font-semibold text-white"
+              className="mt-5 w-full rounded-xl bg-[#355E3B] px-5 py-3 font-semibold text-white hover:bg-[#173B2F]"
             >
               Back to Login
             </button>
@@ -130,6 +148,7 @@ export default function ResetPasswordPage() {
               <label className="mb-2 block text-sm font-medium text-[#173B2F]">
                 New Password
               </label>
+
               <input
                 type="password"
                 value={password}
@@ -138,7 +157,7 @@ export default function ResetPasswordPage() {
                 minLength={8}
                 autoComplete="new-password"
                 placeholder="Enter new password"
-                className="w-full rounded-xl border border-[#B6A58A] px-4 py-3 outline-none focus:ring-2 focus:ring-[#355E3B]"
+                className={inputClass}
               />
             </div>
 
@@ -146,6 +165,7 @@ export default function ResetPasswordPage() {
               <label className="mb-2 block text-sm font-medium text-[#173B2F]">
                 Confirm New Password
               </label>
+
               <input
                 type="password"
                 value={confirmPassword}
@@ -154,7 +174,7 @@ export default function ResetPasswordPage() {
                 minLength={8}
                 autoComplete="new-password"
                 placeholder="Confirm new password"
-                className="w-full rounded-xl border border-[#B6A58A] px-4 py-3 outline-none focus:ring-2 focus:ring-[#355E3B]"
+                className={inputClass}
               />
             </div>
 
