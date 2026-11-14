@@ -5,12 +5,50 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useState, type FormEvent } from "react";
 
+function EyeIcon({ visible }: { visible: boolean }) {
+  return visible ? (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-5 w-5"
+      aria-hidden="true"
+    >
+      <path d="M3 3l18 18" />
+      <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+      <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c5.5 0 9 7 9 7a15.8 15.8 0 0 1-4 4.8" />
+      <path d="M6.2 6.2C3.7 7.8 2 12 2 12s3.5 7 10 7a10 10 0 0 0 4-.8" />
+    </svg>
+  ) : (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-5 w-5"
+      aria-hidden="true"
+    >
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
 export default function SignupPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [mobile, setMobile] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
 
@@ -104,6 +142,8 @@ export default function SignupPage() {
 
       setPassword("");
       setConfirmPassword("");
+      setShowPassword(false);
+      setShowConfirmPassword(false);
     } catch {
       setErrorMessage(
         "Something went wrong. Please check your internet connection and try again."
@@ -114,7 +154,7 @@ export default function SignupPage() {
   }
 
   const inputClass =
-    "w-full rounded-xl border border-[#B6A58A] bg-white px-4 py-3 text-sm text-[#173B2F] outline-none transition placeholder:text-[#9B907E] focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]/20";
+    "w-full rounded-xl border border-[#B6A58A] bg-white px-4 py-3 pr-12 text-sm text-[#173B2F] outline-none transition placeholder:text-[#9B907E] focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]/20";
 
   return (
     <main className="min-h-screen bg-[#F7F5EE] px-5 py-10 text-[#173B2F]">
@@ -125,9 +165,7 @@ export default function SignupPage() {
               🛒
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight">
-                PocketMart
-              </h1>
+              <h1 className="text-xl font-bold tracking-tight">PocketMart</h1>
               <p className="text-xs text-[#8A806F]">
                 Scan. Select. Collect.
               </p>
@@ -255,16 +293,30 @@ export default function SignupPage() {
                   >
                     Password
                   </label>
-                  <input
-                    id="password"
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder="Create a password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className={inputClass}
-                    required
-                  />
+
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      placeholder="Create a password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className={inputClass}
+                      required
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-pressed={showPassword}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-2 text-[#8A806F] transition hover:bg-[#F7F5EE] hover:text-[#355E3B] focus:outline-none focus:ring-2 focus:ring-[#355E3B]/30"
+                    >
+                      <EyeIcon visible={showPassword} />
+                    </button>
+                  </div>
+
                   <p className="mt-2 text-xs text-[#8A806F]">
                     At least 8 characters, including uppercase, lowercase,
                     and a number.
@@ -278,16 +330,35 @@ export default function SignupPage() {
                   >
                     Confirm password
                   </label>
-                  <input
-                    id="confirmPassword"
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder="Enter your password again"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    className={inputClass}
-                    required
-                  />
+
+                  <div className="relative">
+                    <input
+                      id="confirmPassword"
+                      type={showConfirmPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      placeholder="Enter your password again"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className={inputClass}
+                      required
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowConfirmPassword(!showConfirmPassword)
+                      }
+                      aria-label={
+                        showConfirmPassword
+                          ? "Hide confirm password"
+                          : "Show confirm password"
+                      }
+                      aria-pressed={showConfirmPassword}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-2 text-[#8A806F] transition hover:bg-[#F7F5EE] hover:text-[#355E3B] focus:outline-none focus:ring-2 focus:ring-[#355E3B]/30"
+                    >
+                      <EyeIcon visible={showConfirmPassword} />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-3 pt-1">
@@ -298,9 +369,7 @@ export default function SignupPage() {
                       onChange={(e) => setTermsAccepted(e.target.checked)}
                       className="mt-1 h-4 w-4 accent-[#355E3B]"
                     />
-                    <span>
-                      I agree to the Terms and Conditions.
-                    </span>
+                    <span>I agree to the Terms and Conditions.</span>
                   </label>
 
                   <label className="flex cursor-pointer items-start gap-3 text-sm text-[#6F695D]">
@@ -310,9 +379,7 @@ export default function SignupPage() {
                       onChange={(e) => setPrivacyAccepted(e.target.checked)}
                       className="mt-1 h-4 w-4 accent-[#355E3B]"
                     />
-                    <span>
-                      I agree to the Privacy Policy.
-                    </span>
+                    <span>I agree to the Privacy Policy.</span>
                   </label>
                 </div>
 
@@ -357,9 +424,7 @@ export default function SignupPage() {
         </div>
 
         <footer className="mt-12 text-center text-xs text-[#9B907E]">
-     © <footer className="mt-12 text-center text-xs text-[#9B907E]">
-  © PocketMart. All rights reserved.
-</footer>
+         © 2026 PocketMart. All rights reserved.
         </footer>
       </div>
     </main>

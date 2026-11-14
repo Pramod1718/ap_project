@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "ScanKart | Scan. Select. Collect.",
+  title: "PocketMart | Scan. Select. Collect.",
 };
 
 const features = [
@@ -62,7 +62,7 @@ export default function Home() {
         <Link href="/" className="flex items-center gap-2 text-[#173B2F]">
           <BasketIcon />
           <span className="text-2xl font-bold tracking-tight">
-            ScanKart<span className="text-[#A68A45]">.</span>
+            PocketMart<span className="text-[#A68A45]">.</span>
           </span>
         </Link>
 
@@ -133,7 +133,7 @@ export default function Home() {
 
             <div className="relative">
               <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#C7B88D]">
-                The ScanKart experience
+                The PocketMart experience
               </p>
 
               <div className="my-12 flex justify-center">
@@ -199,7 +199,7 @@ export default function Home() {
         <div className="mx-auto max-w-7xl">
           <div className="max-w-xl">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#A68A45]">
-              How ScanKart works
+              How PocketMart works
             </p>
             <h2 className="mt-4 text-3xl font-semibold text-[#173B2F] md:text-5xl">
               Three steps. A better shopping experience.
@@ -254,7 +254,7 @@ export default function Home() {
             href="/signup"
             className="mt-8 inline-flex rounded-full bg-[#173B2F] px-8 py-4 text-sm font-semibold text-white transition hover:bg-[#355E3B]"
           >
-            Start with ScanKart →
+            Start with PocketMart →
           </Link>
         </div>
       </section>
@@ -264,10 +264,10 @@ export default function Home() {
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 md:flex-row">
           <div className="flex items-center gap-2 font-bold text-[#173B2F]">
             <BasketIcon />
-            ScanKart.
+            PocketMart.
           </div>
           <p className="text-center text-xs text-[#687368]">
-  Scan. Select. Collect. © 2026 ScanKart.
+  Scan. Select. Collect. © 2026 PocketMart.
 </p>
         </div>
       </footer>
