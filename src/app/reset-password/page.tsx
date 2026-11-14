@@ -10,6 +10,9 @@ export default function ResetPasswordPage() {
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
   const [loading, setLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [sessionReady, setSessionReady] = useState(false);
@@ -24,7 +27,6 @@ export default function ResetPasswordPage() {
         const supabase = createClient();
         const url = new URL(window.location.href);
 
-        // Supabase may return an authentication error in the URL.
         const urlError = url.searchParams.get("error");
         const errorCode = url.searchParams.get("error_code");
         const errorDescription = url.searchParams.get("error_description");
@@ -34,17 +36,13 @@ export default function ResetPasswordPage() {
             setError(
               errorCode === "otp_expired"
                 ? "This password reset link has expired or has already been used. Please request a new one."
-                : errorDescription
-                  ? decodeURIComponent(
-                      errorDescription.replace(/\+/g, " ")
-                    )
-                  : "Unable to verify your reset link. Please request a new one."
+                : errorDescription ||
+                  "Unable to verify your reset link. Please request a new one."
             );
           }
           return;
         }
 
-        // PKCE recovery flow: exchange the one-time code for a session.
         const code = url.searchParams.get("code");
 
         if (code) {
@@ -60,7 +58,6 @@ export default function ResetPasswordPage() {
             return;
           }
 
-          // Remove the one-time code from the address bar.
           window.history.replaceState(
             {},
             document.title,
@@ -68,7 +65,6 @@ export default function ResetPasswordPage() {
           );
         }
 
-        // Check whether Supabase has established the recovery session.
         const { data, error: sessionError } =
           await supabase.auth.getSession();
 
@@ -130,7 +126,6 @@ export default function ResetPasswordPage() {
     try {
       const supabase = createClient();
 
-      // Confirm the session still exists before updating the password.
       const { data: sessionData, error: sessionError } =
         await supabase.auth.getSession();
 
@@ -168,7 +163,7 @@ export default function ResetPasswordPage() {
   }
 
   const inputClass =
-    "w-full rounded-xl border border-[#B6A58A] bg-white px-4 py-3 text-base text-black placeholder:text-gray-500 outline-none focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]";
+    "w-full rounded-xl border border-[#B6A58A] bg-white px-4 py-3 pr-16 text-base text-black placeholder:text-gray-500 outline-none focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]";
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F7F5EE] px-5 py-10">
@@ -215,17 +210,27 @@ export default function ResetPasswordPage() {
                 New Password
               </label>
 
-              <input
-                id="new-password"
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-                minLength={8}
-                autoComplete="new-password"
-                placeholder="Enter new password"
-                className={inputClass}
-              />
+              <div className="relative">
+                <input
+                  id="new-password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  placeholder="Enter new password"
+                  className={inputClass}
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#355E3B]"
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
             </div>
 
             <div>
@@ -236,17 +241,29 @@ export default function ResetPasswordPage() {
                 Confirm New Password
               </label>
 
-              <input
-                id="confirm-password"
-                type="password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                required
-                minLength={8}
-                autoComplete="new-password"
-                placeholder="Confirm new password"
-                className={inputClass}
-              />
+              <div className="relative">
+                <input
+                  id="confirm-password"
+                  type={showConfirmPassword ? "text" : "password"}
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  placeholder="Confirm new password"
+                  className={inputClass}
+                />
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShowConfirmPassword(!showConfirmPassword)
+                  }
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#355E3B]"
+                >
+                  {showConfirmPassword ? "Hide" : "Show"}
+                </button>
+              </div>
             </div>
 
             {error && (
@@ -280,4 +297,3 @@ export default function ResetPasswordPage() {
     </main>
   );
 }
- 
