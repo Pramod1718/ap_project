@@ -1,14 +1,12 @@
 
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 
 export default function ResetPasswordPage() {
-  const supabase = createClient();
   const router = useRouter();
-  const sessionCheck = useRef<Promise<void> | null>(null);
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -19,31 +17,50 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!sessionCheck.current) {
-      sessionCheck.current = (async () => {
+    let active = true;
+
+    async function verifyRecoverySession() {
+      try {
+        const supabase = createClient();
         const url = new URL(window.location.href);
 
-        const urlError = url.searchParams.get("error_code");
-        const code = url.searchParams.get("code");
+        // Supabase may return an authentication error in the URL.
+        const urlError = url.searchParams.get("error");
+        const errorCode = url.searchParams.get("error_code");
+        const errorDescription = url.searchParams.get("error_description");
 
-        if (urlError) {
-          setError(
-            "Your reset link is invalid or expired. Please request a fresh reset email."
-          );
+        if (urlError || errorCode) {
+          if (active) {
+            setError(
+              errorCode === "otp_expired"
+                ? "This password reset link has expired or has already been used. Please request a new one."
+                : errorDescription
+                  ? decodeURIComponent(
+                      errorDescription.replace(/\+/g, " ")
+                    )
+                  : "Unable to verify your reset link. Please request a new one."
+            );
+          }
           return;
         }
+
+        // PKCE recovery flow: exchange the one-time code for a session.
+        const code = url.searchParams.get("code");
 
         if (code) {
           const { error: exchangeError } =
             await supabase.auth.exchangeCodeForSession(code);
 
           if (exchangeError) {
-            setError(
-              "Unable to verify your reset link. Please request a fresh reset email."
-            );
+            if (active) {
+              setError(
+                "Unable to verify your reset link. Please request a new password reset email."
+              );
+            }
             return;
           }
 
+          // Remove the one-time code from the address bar.
           window.history.replaceState(
             {},
             document.title,
@@ -51,34 +68,52 @@ export default function ResetPasswordPage() {
           );
         }
 
+        // Check whether Supabase has established the recovery session.
         const { data, error: sessionError } =
           await supabase.auth.getSession();
 
         if (sessionError || !data.session) {
-          setError(
-            "Your reset session is missing or expired. Please request a new reset email."
-          );
+          if (active) {
+            setError(
+              "Your reset session is missing or expired. Please request a new reset email."
+            );
+          }
           return;
         }
 
-        setSessionReady(true);
-      })();
+        if (active) {
+          setSessionReady(true);
+        }
+      } catch (verificationError) {
+        console.error("Password recovery verification error:", verificationError);
+
+        if (active) {
+          setError("Unable to verify your reset link. Please try again.");
+        }
+      } finally {
+        if (active) {
+          setCheckingSession(false);
+        }
+      }
     }
 
-    sessionCheck.current
-      .catch(() => {
-        setError("Unable to verify your reset link. Please try again.");
-      })
-      .finally(() => {
-        setCheckingSession(false);
-      });
-  }, [supabase]);
+    verifyRecoverySession();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setError("");
     setMessage("");
+
+    if (!sessionReady) {
+      setError("Your reset session is not ready. Please request a new reset email.");
+      return;
+    }
 
     if (password.length < 8) {
       setError("Password must contain at least 8 characters.");
@@ -92,52 +127,80 @@ export default function ResetPasswordPage() {
 
     setLoading(true);
 
-    const { error: updateError } = await supabase.auth.updateUser({
-      password,
-    });
+    try {
+      const supabase = createClient();
 
-    setLoading(false);
+      // Confirm the session still exists before updating the password.
+      const { data: sessionData, error: sessionError } =
+        await supabase.auth.getSession();
 
-    if (updateError) {
-      setError(updateError.message);
-      return;
+      if (sessionError || !sessionData.session) {
+        setError(
+          "Your reset session has expired. Please request a new reset email."
+        );
+        setSessionReady(false);
+        return;
+      }
+
+      const { error: updateError } = await supabase.auth.updateUser({
+        password,
+      });
+
+      if (updateError) {
+        setError(updateError.message);
+        return;
+      }
+
+      setMessage("Your password has been changed successfully!");
+
+      setPassword("");
+      setConfirmPassword("");
+
+      setTimeout(() => {
+        router.replace("/login");
+      }, 2000);
+    } catch (resetError) {
+      console.error("Password update error:", resetError);
+      setError("Unable to update your password. Please try again.");
+    } finally {
+      setLoading(false);
     }
-
-    setMessage("Your password has been changed successfully!");
-
-    setTimeout(() => {
-      router.push("/login");
-    }, 2000);
   }
 
   const inputClass =
-    "w-full rounded-xl border border-[#B6A58A] bg-white px-4 py-3 text-base text-[#173B2F] placeholder:text-[#8A8173] outline-none focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]";
+    "w-full rounded-xl border border-[#B6A58A] bg-white px-4 py-3 text-base text-black placeholder:text-gray-500 outline-none focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]";
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F7F5EE] px-5 py-10">
       <div className="w-full max-w-md rounded-3xl border border-[#B6A58A] bg-white p-8 shadow-lg">
-        <h1 className="mb-2 text-3xl font-bold text-[#173B2F]">
-          Reset Password
-        </h1>
+        <div className="mb-6">
+          <p className="mb-2 text-sm font-semibold tracking-wide text-[#A68A45]">
+            POCKETMART
+          </p>
 
-        <p className="mb-7 text-sm text-gray-600">
-          Create a new password for your PocketMart account.
-        </p>
+          <h1 className="text-3xl font-bold text-[#173B2F]">
+            Reset Password
+          </h1>
+
+          <p className="mt-2 text-sm leading-6 text-gray-600">
+            Create a new password for your PocketMart account.
+          </p>
+        </div>
 
         {checkingSession ? (
-          <p className="text-sm text-[#173B2F]">
+          <p className="rounded-lg bg-[#F7F5EE] p-4 text-sm text-[#173B2F]">
             Verifying your reset link...
           </p>
         ) : !sessionReady ? (
           <div>
-            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+            <p className="rounded-lg bg-red-50 p-3 text-sm leading-6 text-red-700">
               {error}
             </p>
 
             <button
               type="button"
               onClick={() => router.push("/login")}
-              className="mt-5 w-full rounded-xl bg-[#355E3B] px-5 py-3 font-semibold text-white hover:bg-[#173B2F]"
+              className="mt-5 w-full rounded-xl bg-[#355E3B] px-5 py-3 font-semibold text-white transition hover:bg-[#173B2F]"
             >
               Back to Login
             </button>
@@ -145,14 +208,18 @@ export default function ResetPasswordPage() {
         ) : (
           <form onSubmit={handleReset} className="space-y-5">
             <div>
-              <label className="mb-2 block text-sm font-medium text-[#173B2F]">
+              <label
+                htmlFor="new-password"
+                className="mb-2 block text-sm font-medium text-[#173B2F]"
+              >
                 New Password
               </label>
 
               <input
+                id="new-password"
                 type="password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(event) => setPassword(event.target.value)}
                 required
                 minLength={8}
                 autoComplete="new-password"
@@ -162,14 +229,18 @@ export default function ResetPasswordPage() {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-[#173B2F]">
+              <label
+                htmlFor="confirm-password"
+                className="mb-2 block text-sm font-medium text-[#173B2F]"
+              >
                 Confirm New Password
               </label>
 
               <input
+                id="confirm-password"
                 type="password"
                 value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
+                onChange={(event) => setConfirmPassword(event.target.value)}
                 required
                 minLength={8}
                 autoComplete="new-password"
@@ -179,13 +250,19 @@ export default function ResetPasswordPage() {
             </div>
 
             {error && (
-              <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              <p
+                role="alert"
+                className="rounded-lg bg-red-50 p-3 text-sm text-red-700"
+              >
                 {error}
               </p>
             )}
 
             {message && (
-              <p className="rounded-lg bg-green-50 p-3 text-sm text-green-700">
+              <p
+                role="status"
+                className="rounded-lg bg-green-50 p-3 text-sm text-green-700"
+              >
                 {message}
               </p>
             )}
@@ -193,7 +270,7 @@ export default function ResetPasswordPage() {
             <button
               type="submit"
               disabled={loading || !sessionReady}
-              className="w-full rounded-xl bg-[#355E3B] px-5 py-3 font-semibold text-white transition hover:bg-[#173B2F] disabled:opacity-60"
+              className="w-full rounded-xl bg-[#355E3B] px-5 py-3 font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? "Updating Password..." : "Update Password"}
             </button>
@@ -203,3 +280,4 @@ export default function ResetPasswordPage() {
     </main>
   );
 }
+ 
