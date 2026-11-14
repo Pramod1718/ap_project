@@ -1,4 +1,4 @@
- 
+
 "use client";
 
 import Link from "next/link";
@@ -7,7 +7,12 @@ import { createClient } from "@/lib/supabase/client";
 
 function BasketIcon() {
   return (
-    <svg viewBox="0 0 48 48" fill="none" className="h-9 w-9" aria-hidden="true">
+    <svg
+      viewBox="0 0 48 48"
+      fill="none"
+      className="h-9 w-9"
+      aria-hidden="true"
+    >
       <path
         d="M9 19h30l-3 22H12L9 19Z"
         stroke="currentColor"
@@ -26,13 +31,24 @@ function BasketIcon() {
 
 function EyeIcon({ hidden }: { hidden: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className="h-5 w-5"
+      aria-hidden="true"
+    >
       <path
         d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"
         stroke="currentColor"
         strokeWidth="1.7"
       />
-      <circle cx="12" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.7" />
+      <circle
+        cx="12"
+        cy="12"
+        r="2.5"
+        stroke="currentColor"
+        strokeWidth="1.7"
+      />
       {hidden && (
         <path
           d="m4 4 16 16"
@@ -126,7 +142,8 @@ export default function CustomerLoginPage() {
       const { error } = await supabase.auth.resetPasswordForEmail(
         cleanEmail,
         {
-          redirectTo: `${window.location.origin}/reset-password`,
+          redirectTo:
+            "https://pocketmart-edyb5px63-pramod1718.vercel.app/reset-password",
         }
       );
 
@@ -361,3 +378,4 @@ export default function CustomerLoginPage() {
     </main>
   );
 }
+  
