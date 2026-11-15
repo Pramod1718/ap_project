@@ -118,6 +118,7 @@ export default function ScanPage() {
           )
         `)
         .eq("shopping_session_id", sessionId)
+        .eq("status", "active")
         .order("created_at", { ascending: false });
 
       if (error) {
@@ -297,6 +298,7 @@ export default function ScanPage() {
         .select("id, quantity")
         .eq("shopping_session_id", sessionId)
         .eq("product_id", product.id)
+        .eq("status", "active")
         .maybeSingle();
 
       if (findError) {
@@ -352,7 +354,8 @@ export default function ScanPage() {
         const { error } = await supabase
           .from("shopping_cart_items")
           .delete()
-          .eq("id", item.id);
+          .eq("id", item.id)
+          .eq("status", "active");
 
         if (error) throw error;
       } else {
@@ -362,7 +365,8 @@ export default function ScanPage() {
             quantity: newQuantity,
             updated_at: new Date().toISOString(),
           })
-          .eq("id", item.id);
+          .eq("id", item.id)
+          .eq("status", "active");
 
         if (error) throw error;
       }
@@ -389,7 +393,8 @@ export default function ScanPage() {
       const { error } = await supabase
         .from("shopping_cart_items")
         .delete()
-        .eq("id", itemId);
+        .eq("id", itemId)
+        .eq("status", "active");
 
       if (error) throw error;
 
@@ -397,6 +402,49 @@ export default function ScanPage() {
     } catch (error) {
       console.error("Remove cart item error:", error);
       setMessage("Could not remove this product. Please try again.");
+    } finally {
+      setCartBusy(false);
+    }
+  }
+
+  // Submit the current customer cart to the original cart and staff.
+  async function requestCollection() {
+    if (!sessionId || cart.length === 0 || cartBusy) return;
+
+    const confirmed = window.confirm(
+      "Send all products in your cart to staff for collection?"
+    );
+
+    if (!confirmed) return;
+
+    setCartBusy(true);
+    setMessage("");
+
+    try {
+      const supabase = createClient();
+
+      const { data, error } = await supabase.rpc(
+        "submit_shopping_cart_for_collection"
+      );
+
+      if (error) throw error;
+
+      // The submitted rows are now locked. The active customer cart is empty.
+      setCart([]);
+      setProduct(null);
+      setMessage(
+        "Your collection request has been sent to staff successfully. You can continue scanning new products."
+      );
+
+      console.log("Original cart created:", data);
+      await loadCart();
+    } catch (error) {
+      console.error("Request collection error:", error);
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not send your collection request. Please try again."
+      );
     } finally {
       setCartBusy(false);
     }
@@ -667,6 +715,16 @@ export default function ScanPage() {
               </span>
             </div>
           </div>
+
+          {cart.length > 0 && (
+            <button
+              onClick={() => void requestCollection()}
+              disabled={cartBusy || cartLoading}
+              className="mt-6 w-full rounded-full bg-[#A68A45] px-6 py-4 font-semibold text-white transition hover:bg-[#8F7438] disabled:opacity-50"
+            >
+              {cartBusy ? "Sending Request..." : "Request Collection"}
+            </button>
+          )}
 
         </section>
 
