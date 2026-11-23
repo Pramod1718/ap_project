@@ -42,6 +42,7 @@ export default function StaffScannerPage() {
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [processing, setProcessing] = useState(false);
   const [autoStart, setAutoStart] = useState(false);
   const [message, setMessage] = useState("");
   const [resultType, setResultType] = useState<
@@ -128,48 +129,56 @@ export default function StaffScannerPage() {
       if (!selectedTask || processingRef.current) return;
 
       processingRef.current = true;
-      await stopScanner();
+      setProcessing(true);
 
       setMessage("Checking product...");
       setResultType("info");
 
-      const { data, error } = await supabase.rpc(
-        "verify_staff_task_barcode",
-        {
-          p_task_id: selectedTask.id,
-          p_scanned_barcode: scannedBarcode,
-        }
-      );
-
-      if (error) {
-        console.error("Verification error:", error);
-        setMessage(error.message || "Verification failed. Please try again.");
-        setResultType("error");
-        processingRef.current = false;
-        return;
-      }
-
-      const verification = data as VerificationResult;
-
-      if (verification?.matched === true) {
-        setMessage("MATCH! Product verified successfully.");
-        setResultType("success");
-        setSelectedTask(null);
-        await loadTasks();
-      } else {
-        setMessage(
-          verification?.message || "MISMATCH! This is not the requested product."
+      try {
+        const { data, error } = await supabase.rpc(
+          "verify_staff_task_barcode",
+          {
+            p_task_id: selectedTask.id,
+            p_scanned_barcode: scannedBarcode,
+          }
         );
-        setResultType("error");
-      }
 
-      processingRef.current = false;
+        if (error) {
+          console.error("Verification error:", error);
+          await stopScanner();
+          setMessage(error.message || "Verification failed. Please try again.");
+          setResultType("error");
+          return;
+        }
+
+        const verification = data as VerificationResult;
+
+        if (verification?.matched === true) {
+          await stopScanner();
+          setMessage("MATCH! Product verified successfully.");
+          setResultType("success");
+          setSelectedTask(null);
+          await loadTasks();
+        } else {
+          const mismatchMessage =
+            verification?.message || "This is not the requested product.";
+          setMessage(
+            /\bmismatch\b/i.test(mismatchMessage)
+              ? mismatchMessage
+              : `MISMATCH! ${mismatchMessage}`
+          );
+          setResultType("error");
+        }
+      } finally {
+        processingRef.current = false;
+        setProcessing(false);
+      }
     },
     [selectedTask, stopScanner, supabase, loadTasks]
   );
 
   const startScanner = useCallback(async () => {
-    if (!selectedTask || starting || scanning) return;
+    if (!selectedTask || starting || scanning || processingRef.current) return;
 
     setMessage("");
     setResultType("");
@@ -319,6 +328,7 @@ export default function StaffScannerPage() {
               {scanning ? (
                 <button
                   onClick={() => void stopScanner()}
+                  disabled={processing}
                   className="rounded-xl border border-[#B6A58A] px-5 py-3 font-semibold"
                 >
                   Stop Camera
@@ -326,7 +336,7 @@ export default function StaffScannerPage() {
               ) : (
                 <button
                   onClick={startScanner}
-                  disabled={starting}
+                  disabled={starting || processing}
                   className="rounded-xl bg-[#355E3B] px-5 py-3 font-semibold text-white disabled:opacity-50"
                 >
                   {starting ? "Starting..." : "Scan Again"}
