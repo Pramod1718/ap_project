@@ -421,7 +421,9 @@ export default function StaffScannerPage() {
               resultType === "success"
                 ? "border-green-300 bg-green-50 text-green-800"
                 : resultType === "error"
-                  ? "border-red-300 bg-red-50 text-red-800"
+                  ? /\bmismatch\b/i.test(message)
+                    ? "border-red-800 bg-red-50 text-red-600"
+                    : "border-red-300 bg-red-50 text-red-800"
                   : "border-blue-300 bg-blue-50 text-blue-800"
             }`}
           >
