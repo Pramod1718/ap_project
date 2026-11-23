@@ -42,6 +42,7 @@ export default function StaffScannerPage() {
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [autoStart, setAutoStart] = useState(false);
   const [message, setMessage] = useState("");
   const [resultType, setResultType] = useState<
     "success" | "error" | "info" | ""
@@ -112,7 +113,7 @@ export default function StaffScannerPage() {
 
     if (error) {
       console.error("Task loading error:", error);
-      setMessage("Could not load your accepted tasks.");
+      setMessage("Could not load accepted tasks.");
       setResultType("error");
       setTasks([]);
     } else {
@@ -122,21 +123,6 @@ export default function StaffScannerPage() {
     setLoading(false);
   }, [router, supabase]);
 
-  useEffect(() => {
-    loadTasks();
-
-    return () => {
-      const scanner = scannerRef.current;
-
-      if (scanner) {
-        if (scanner.isScanning) {
-          void scanner.stop().catch(console.error);
-        }
-        scannerRef.current = null;
-      }
-    };
-  }, [loadTasks]);
-
   const verifyBarcode = useCallback(
     async (scannedBarcode: string) => {
       if (!selectedTask || processingRef.current) return;
@@ -144,7 +130,7 @@ export default function StaffScannerPage() {
       processingRef.current = true;
       await stopScanner();
 
-      setMessage("Checking barcode...");
+      setMessage("Checking product...");
       setResultType("info");
 
       const { data, error } = await supabase.rpc(
@@ -157,7 +143,7 @@ export default function StaffScannerPage() {
 
       if (error) {
         console.error("Verification error:", error);
-        setMessage(error.message || "Barcode verification failed.");
+        setMessage(error.message || "Verification failed. Please try again.");
         setResultType("error");
         processingRef.current = false;
         return;
@@ -166,9 +152,7 @@ export default function StaffScannerPage() {
       const verification = data as VerificationResult;
 
       if (verification?.matched === true) {
-        setMessage(
-          "MATCH! Product verified successfully. Task marked as Collected."
-        );
+        setMessage("MATCH! Product verified successfully.");
         setResultType("success");
         setSelectedTask(null);
         await loadTasks();
@@ -184,7 +168,7 @@ export default function StaffScannerPage() {
     [selectedTask, stopScanner, supabase, loadTasks]
   );
 
-  const startScanner = async () => {
+  const startScanner = useCallback(async () => {
     if (!selectedTask || starting || scanning) return;
 
     setMessage("");
@@ -192,8 +176,10 @@ export default function StaffScannerPage() {
     setStarting(true);
     processingRef.current = false;
 
+    let scanner: Html5Qrcode | null = null;
+
     try {
-      const scanner = new Html5Qrcode("staff-barcode-reader", {
+      scanner = new Html5Qrcode("staff-barcode-reader", {
         formatsToSupport: [
           Html5QrcodeSupportedFormats.EAN_13,
           Html5QrcodeSupportedFormats.EAN_8,
@@ -223,14 +209,52 @@ export default function StaffScannerPage() {
       setScanning(true);
     } catch (error) {
       console.error("Camera error:", error);
-      setMessage(
-        "Could not start the camera. Allow camera permission and try again."
-      );
-      setResultType("error");
+
+      if (scanner) {
+        try {
+          if (scanner.isScanning) await scanner.stop();
+          await scanner.clear();
+        } catch (cleanupError) {
+          console.error("Camera cleanup error:", cleanupError);
+        }
+      }
+
       scannerRef.current = null;
+      setMessage("Camera could not start. Check camera permission and try again.");
+      setResultType("error");
     } finally {
       setStarting(false);
     }
+  }, [selectedTask, starting, scanning, verifyBarcode]);
+
+  useEffect(() => {
+    void loadTasks();
+
+    return () => {
+      const scanner = scannerRef.current;
+
+      if (scanner) {
+        if (scanner.isScanning) {
+          void scanner.stop().catch(console.error);
+        }
+        scannerRef.current = null;
+      }
+    };
+  }, [loadTasks]);
+
+  // Automatically start the camera after a product is selected.
+  useEffect(() => {
+    if (selectedTask && autoStart) {
+      setAutoStart(false);
+      void startScanner();
+    }
+  }, [selectedTask, autoStart, startScanner]);
+
+  const selectTask = (task: StaffTask) => {
+    setSelectedTask(task);
+    setMessage("");
+    setResultType("");
+    setAutoStart(true);
   };
 
   const handleLogout = async () => {
@@ -242,12 +266,13 @@ export default function StaffScannerPage() {
 
   return (
     <main className="min-h-screen bg-[#F7F5EE] px-4 py-8 text-[#173B2F]">
-      <div className="mx-auto max-w-3xl">
-        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+      <div className="mx-auto max-w-2xl">
+
+        <header className="mb-8 flex items-center justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-bold">PocketMart Staff Scanner</h1>
-            <p className="mt-2 text-sm text-[#6B756C]">
-              Scan and verify collected products.
+            <h1 className="text-2xl font-bold">PocketMart Scanner</h1>
+            <p className="mt-1 text-sm text-[#6B756C]">
+              Scan and verify products.
             </p>
           </div>
 
@@ -259,93 +284,52 @@ export default function StaffScannerPage() {
           </button>
         </header>
 
-        <section className="rounded-2xl border border-[#B6A58A] bg-white p-5 shadow-sm">
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <h2 className="text-xl font-bold">My Accepted Tasks</h2>
-            <button
-              onClick={loadTasks}
-              className="rounded-lg bg-[#F7F5EE] px-3 py-2 text-sm font-semibold"
-            >
-              Refresh
-            </button>
-          </div>
-
-          {loading ? (
-            <p className="py-6 text-center">Loading tasks...</p>
-          ) : tasks.length === 0 ? (
-            <p className="rounded-xl bg-[#F7F5EE] p-5 text-center">
-              No accepted tasks available. Accept a task from your dashboard
-              first.
+        {selectedTask ? (
+          <section className="rounded-2xl border border-[#B6A58A] bg-white p-5 shadow-sm">
+            <p className="text-sm font-semibold text-[#6B756C]">
+              SCANNING PRODUCT
             </p>
-          ) : (
-            <div className="space-y-3">
-              {tasks.map((task) => (
-                <button
-                  key={task.id}
-                  onClick={() => {
-                    void stopScanner();
-                    setSelectedTask(task);
-                    setMessage("");
-                    setResultType("");
-                  }}
-                  className={`w-full rounded-xl border p-4 text-left transition ${
-                    selectedTask?.id === task.id
-                      ? "border-[#355E3B] bg-[#F0F5EF]"
-                      : "border-[#B6A58A] bg-white hover:bg-[#F7F5EE]"
-                  }`}
-                >
-                  <p className="font-semibold">
-                    {task.cart_items?.products?.name || "Product"}
-                  </p>
-                  <p className="mt-1 text-sm text-[#6B756C]">
-                    Quantity: {task.cart_items?.quantity ?? "N/A"}
-                  </p>
-                  <p className="mt-1 text-xs text-[#6B756C]">
-                    Task: {task.id.slice(0, 8)}
-                  </p>
-                  <p className="mt-2 text-xs font-semibold text-[#355E3B]">
-                    ACCEPTED
-                  </p>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
 
-        {selectedTask && (
-          <section className="mt-6 rounded-2xl border border-[#B6A58A] bg-white p-5 shadow-sm">
-            <h2 className="text-xl font-bold">Scan Physical Product</h2>
+            <h2 className="mt-2 text-2xl font-bold">
+              {selectedTask.cart_items?.products?.name || "Product"}
+            </h2>
 
-            <div className="my-4 rounded-xl bg-[#F7F5EE] p-4">
-              <p className="text-sm text-[#6B756C]">Selected product</p>
-              <p className="mt-1 text-lg font-bold">
-                {selectedTask.cart_items?.products?.name || "Product"}
-              </p>
-              <p className="mt-1 text-sm">
-                Quantity: {selectedTask.cart_items?.quantity ?? "N/A"}
-              </p>
-            </div>
+            <p className="mt-1 text-sm text-[#6B756C]">
+              Quantity: {selectedTask.cart_items?.quantity ?? "N/A"}
+            </p>
 
             <div
               id="staff-barcode-reader"
-              className="min-h-[100px] w-full overflow-hidden rounded-xl"
+              className="mt-5 min-h-[100px] w-full overflow-hidden rounded-xl"
             />
 
-            <div className="mt-4 flex flex-wrap gap-3">
-              {!scanning ? (
+            {starting && (
+              <p className="mt-4 text-center font-semibold">
+                Starting camera...
+              </p>
+            )}
+
+            {scanning && (
+              <p className="mt-4 text-center font-semibold text-[#355E3B]">
+                Camera is ready. Point it at the product barcode.
+              </p>
+            )}
+
+            <div className="mt-5 flex flex-wrap gap-3">
+              {scanning ? (
+                <button
+                  onClick={() => void stopScanner()}
+                  className="rounded-xl border border-[#B6A58A] px-5 py-3 font-semibold"
+                >
+                  Stop Camera
+                </button>
+              ) : (
                 <button
                   onClick={startScanner}
                   disabled={starting}
                   className="rounded-xl bg-[#355E3B] px-5 py-3 font-semibold text-white disabled:opacity-50"
                 >
-                  {starting ? "Starting Camera..." : "Start Scanner"}
-                </button>
-              ) : (
-                <button
-                  onClick={() => void stopScanner()}
-                  className="rounded-xl border border-[#B6A58A] px-5 py-3 font-semibold"
-                >
-                  Stop Scanner
+                  {starting ? "Starting..." : "Scan Again"}
                 </button>
               )}
 
@@ -358,19 +342,72 @@ export default function StaffScannerPage() {
                 }}
                 className="rounded-xl border border-[#B6A58A] px-5 py-3 font-semibold"
               >
-                Cancel
+                Back to Products
+              </button>
+            </div>
+          </section>
+        ) : (
+          <section className="rounded-2xl border border-[#B6A58A] bg-white p-5 shadow-sm">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <h2 className="text-xl font-bold">Products to Collect</h2>
+
+              <button
+                onClick={() => {
+                  setLoading(true);
+                  void loadTasks();
+                }}
+                className="rounded-lg bg-[#F7F5EE] px-3 py-2 text-sm font-semibold"
+              >
+                Refresh
               </button>
             </div>
 
-            <p className="mt-3 text-xs text-[#6B756C]">
-              Point the phone's rear camera at the product barcode.
-            </p>
+            {loading ? (
+              <p className="py-8 text-center">Loading products...</p>
+            ) : tasks.length === 0 ? (
+              <p className="rounded-xl bg-[#F7F5EE] p-5 text-center">
+                No accepted products yet. Accept a task from your staff
+                dashboard first.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {tasks.map((task) => (
+                  <div
+                    key={task.id}
+                    className="rounded-xl border border-[#B6A58A] p-4"
+                  >
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <h3 className="font-bold">
+                          {task.cart_items?.products?.name || "Product"}
+                        </h3>
+
+                        <p className="mt-1 text-sm text-[#6B756C]">
+                          Quantity: {task.cart_items?.quantity ?? "N/A"}
+                        </p>
+
+                        <p className="mt-1 text-xs font-semibold text-[#355E3B]">
+                          ACCEPTED
+                        </p>
+                      </div>
+
+                      <button
+                        onClick={() => selectTask(task)}
+                        className="rounded-xl bg-[#355E3B] px-5 py-3 font-semibold text-white"
+                      >
+                        Scan This Product
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         )}
 
         {message && (
           <div
-            className={`mt-6 rounded-xl border p-4 font-semibold ${
+            className={`mt-5 rounded-xl border p-4 font-semibold ${
               resultType === "success"
                 ? "border-green-300 bg-green-50 text-green-800"
                 : resultType === "error"
@@ -382,14 +419,12 @@ export default function StaffScannerPage() {
           </div>
         )}
 
-        <div className="mt-6">
-          <button
-            onClick={() => router.push("/staff/dashboard")}
-            className="text-sm font-semibold text-[#355E3B] underline"
-          >
-            Back to Staff Dashboard
-          </button>
-        </div>
+        <button
+          onClick={() => router.push("/staff/dashboard")}
+          className="mt-6 text-sm font-semibold text-[#355E3B] underline"
+        >
+          Back to Staff Dashboard
+        </button>
       </div>
     </main>
   );
