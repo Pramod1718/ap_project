@@ -63,8 +63,11 @@ export default function StaffDashboard() {
       .eq("id", user.id)
       .single();
 
-    if (profileError || !profile ||
-        !["staff", "admin"].includes(profile.role)) {
+    if (
+      profileError ||
+      !profile ||
+      !["staff", "admin"].includes(profile.role)
+    ) {
       await supabase.auth.signOut();
       window.location.href = "/staff/login";
       return;
@@ -163,7 +166,10 @@ export default function StaffDashboard() {
       task.status === "accepted"
   );
 
-  function TaskCard({ task, showAccept = false }: {
+  function TaskCard({
+    task,
+    showAccept = false,
+  }: {
     task: StaffTask;
     showAccept?: boolean;
   }) {
@@ -238,15 +244,24 @@ export default function StaffDashboard() {
             </p>
           </div>
 
-          <button
-            onClick={async () => {
-              await supabase.auth.signOut();
-              window.location.href = "/staff/login";
-            }}
-            className="rounded-xl border border-[#B6A58A] px-5 py-2 font-semibold text-[#173B2F] hover:bg-white"
-          >
-            Logout
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <a
+              href="/staff/scanner"
+              className="rounded-xl bg-[#355E3B] px-5 py-3 font-semibold text-white transition hover:bg-[#173B2F]"
+            >
+              Scan Product
+            </a>
+
+            <button
+              onClick={async () => {
+                await supabase.auth.signOut();
+                window.location.href = "/staff/login";
+              }}
+              className="rounded-xl border border-[#B6A58A] px-5 py-3 font-semibold text-[#173B2F] hover:bg-white"
+            >
+              Logout
+            </button>
+          </div>
         </header>
 
         {error && (
@@ -285,13 +300,23 @@ export default function StaffDashboard() {
         </section>
 
         <section>
-          <div className="mb-5 flex items-center justify-between">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-xl font-bold text-[#173B2F]">
               My Accepted Tasks
             </h2>
-            <span className="rounded-full bg-[#355E3B]/10 px-3 py-1 text-sm font-semibold text-[#173B2F]">
-              {myTasks.length}
-            </span>
+
+            <div className="flex items-center gap-3">
+              <span className="rounded-full bg-[#355E3B]/10 px-3 py-1 text-sm font-semibold text-[#173B2F]">
+                {myTasks.length}
+              </span>
+
+              <a
+                href="/staff/scanner"
+                className="rounded-xl border border-[#355E3B] px-4 py-2 text-sm font-semibold text-[#355E3B] transition hover:bg-white"
+              >
+                Open Scanner
+              </a>
+            </div>
           </div>
 
           {myTasks.length === 0 ? (
