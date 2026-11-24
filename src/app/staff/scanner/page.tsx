@@ -36,6 +36,8 @@ export default function StaffScannerPage() {
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const processingRef = useRef(false);
+  const lastScannedBarcodeRef = useRef<string | null>(null);
+  const taskMatchedRef = useRef(false);
 
   const [tasks, setTasks] = useState<StaffTask[]>([]);
   const [selectedTask, setSelectedTask] = useState<StaffTask | null>(null);
@@ -43,6 +45,9 @@ export default function StaffScannerPage() {
   const [starting, setStarting] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [frameState, setFrameState] = useState<
+    "scanning" | "match" | "mismatch"
+  >("scanning");
   const [autoStart, setAutoStart] = useState(false);
   const [message, setMessage] = useState("");
   const [resultType, setResultType] = useState<
@@ -52,20 +57,38 @@ export default function StaffScannerPage() {
   const stopScanner = useCallback(async () => {
     const scanner = scannerRef.current;
 
-    if (scanner) {
-      try {
-        if (scanner.isScanning) {
-          await scanner.stop();
-        }
-        await scanner.clear();
-      } catch (error) {
-        console.error("Scanner stop error:", error);
-      }
+    if (!scanner) {
+      setScanning(false);
+      return true;
+    }
 
+    try {
+      if (scanner.isScanning) {
+        await scanner.stop();
+      }
+    } catch (error) {
+      console.error("Scanner stop error:", error);
+    }
+
+    try {
+      await scanner.clear();
+    } catch (error) {
+      console.error("Scanner clear error:", error);
+    }
+
+    if (scanner.isScanning) {
+      setScanning(true);
+      setMessage("Camera could not be stopped. Please try again.");
+      setResultType("error");
+      return false;
+    }
+
+    if (scannerRef.current === scanner) {
       scannerRef.current = null;
     }
 
     setScanning(false);
+    return true;
   }, []);
 
   const loadTasks = useCallback(async () => {
@@ -126,13 +149,22 @@ export default function StaffScannerPage() {
 
   const verifyBarcode = useCallback(
     async (scannedBarcode: string) => {
-      if (!selectedTask || processingRef.current) return;
+      if (
+        !selectedTask ||
+        processingRef.current ||
+        taskMatchedRef.current ||
+        lastScannedBarcodeRef.current === scannedBarcode
+      ) {
+        return;
+      }
 
       processingRef.current = true;
+      lastScannedBarcodeRef.current = scannedBarcode;
       setProcessing(true);
 
       setMessage("Checking product...");
       setResultType("info");
+      setFrameState("scanning");
 
       try {
         const { data, error } = await supabase.rpc(
@@ -154,12 +186,21 @@ export default function StaffScannerPage() {
         const verification = data as VerificationResult;
 
         if (verification?.matched === true) {
-          await stopScanner();
-          setMessage("MATCH! Product verified successfully.");
+          taskMatchedRef.current = true;
+          setFrameState("match");
+          const scannerStopped = await stopScanner();
+          setMessage(
+            scannerStopped
+              ? "MATCH! Product verified successfully."
+              : "MATCH! Product verified successfully. Camera could not be stopped; use Stop Camera to retry."
+          );
           setResultType("success");
-          setSelectedTask(null);
           await loadTasks();
+          if (scannerStopped) {
+            setSelectedTask(null);
+          }
         } else {
+          setFrameState("mismatch");
           const mismatchMessage =
             verification?.message || "This is not the requested product.";
           setMessage(
@@ -178,12 +219,22 @@ export default function StaffScannerPage() {
   );
 
   const startScanner = useCallback(async () => {
-    if (!selectedTask || starting || scanning || processingRef.current) return;
+    if (
+      !selectedTask ||
+      starting ||
+      scanning ||
+      processingRef.current ||
+      taskMatchedRef.current
+    ) {
+      return;
+    }
 
     setMessage("");
     setResultType("");
+    setFrameState("scanning");
     setStarting(true);
     processingRef.current = false;
+    lastScannedBarcodeRef.current = null;
 
     let scanner: Html5Qrcode | null = null;
 
@@ -229,6 +280,7 @@ export default function StaffScannerPage() {
       }
 
       scannerRef.current = null;
+      setFrameState("scanning");
       setMessage("Camera could not start. Check camera permission and try again.");
       setResultType("error");
     } finally {
@@ -263,11 +315,24 @@ export default function StaffScannerPage() {
     setSelectedTask(task);
     setMessage("");
     setResultType("");
+    setFrameState("scanning");
+    lastScannedBarcodeRef.current = null;
+    taskMatchedRef.current = false;
     setAutoStart(true);
   };
 
+  const stopCamera = async () => {
+    const stopped = await stopScanner();
+
+    if (stopped && taskMatchedRef.current) {
+      setSelectedTask(null);
+    }
+  };
+
   const handleLogout = async () => {
-    await stopScanner();
+    const stopped = await stopScanner();
+    if (!stopped) return;
+
     await supabase.auth.signOut();
     router.replace("/staff/login");
     router.refresh();
@@ -308,9 +373,14 @@ export default function StaffScannerPage() {
             </p>
 
             <div
-              id="staff-barcode-reader"
-              className="mt-5 min-h-[100px] w-full overflow-hidden rounded-xl"
-            />
+              className="staff-scanner-frame mt-5"
+              data-frame-state={frameState}
+            >
+              <div
+                id="staff-barcode-reader"
+                className="min-h-[100px] w-full"
+              />
+            </div>
 
             {starting && (
               <p className="mt-4 text-center font-semibold">
@@ -327,7 +397,7 @@ export default function StaffScannerPage() {
             <div className="mt-5 flex flex-wrap gap-3">
               {scanning ? (
                 <button
-                  onClick={() => void stopScanner()}
+                  onClick={() => void stopCamera()}
                   disabled={processing}
                   className="rounded-xl border border-[#B6A58A] px-5 py-3 font-semibold"
                 >
@@ -344,8 +414,9 @@ export default function StaffScannerPage() {
               )}
 
               <button
-                onClick={() => {
-                  void stopScanner();
+                onClick={async () => {
+                  const stopped = await stopScanner();
+                  if (!stopped) return;
                   setSelectedTask(null);
                   setMessage("");
                   setResultType("");

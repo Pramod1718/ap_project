@@ -24,3 +24,25 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+.staff-scanner-frame {
+  --scanner-edge-color: #a68a45;
+  overflow: hidden;
+  border: 2px solid #b6a58a;
+  border-radius: 0.75rem;
+}
+
+.staff-scanner-frame[data-frame-state="match"] {
+  --scanner-edge-color: #355e3b;
+  border-color: #355e3b;
+}
+
+.staff-scanner-frame[data-frame-state="mismatch"] {
+  --scanner-edge-color: #dc2626;
+  border-color: #dc2626;
+}
+
+.staff-scanner-frame #qr-shaded-region > div {
+  background-color: var(--scanner-edge-color) !important;
+  transition: none !important;
+}
