@@ -6,12 +6,15 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 type TaskStatus = "pending" | "accepted" | "collected" | "cancelled";
+type CollectionCounter = "Counter 1" | "Counter 2" | "Counter 3";
+type CounterFeedback = { type: "success" | "error"; text: string };
 
 type StaffTask = {
   id: string;
   customer_id: string;
   assigned_staff_id: string | null;
   status: TaskStatus;
+  collection_counter: CollectionCounter | null;
   requested_at: string;
   accepted_at: string | null;
   cart_items: {
@@ -72,9 +75,19 @@ export default function StaffDashboard() {
     Record<string, string>
   >({});
   const [staffId, setStaffId] = useState("");
+  const [staffRole, setStaffRole] = useState<"staff" | "admin">("staff");
   const [staffName, setStaffName] = useState("Staff");
   const [loading, setLoading] = useState(true);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
+  const [counterSelections, setCounterSelections] = useState<
+    Record<string, CollectionCounter | "">
+  >({});
+  const [assigningCounterTaskId, setAssigningCounterTaskId] = useState<
+    string | null
+  >(null);
+  const [counterFeedback, setCounterFeedback] = useState<
+    Record<string, CounterFeedback>
+  >({});
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [notifications, setNotifications] = useState<StaffNotification[]>([]);
@@ -117,6 +130,7 @@ export default function StaffDashboard() {
     }
 
     setStaffName(profile.full_name || "Staff");
+    setStaffRole(profile.role === "admin" ? "admin" : "staff");
 
     const { data, error: taskError } = await supabase
       .from("staff_tasks")
@@ -125,6 +139,7 @@ export default function StaffDashboard() {
         customer_id,
         assigned_staff_id,
         status,
+        collection_counter,
         requested_at,
         accepted_at,
         cart_items (
@@ -148,6 +163,18 @@ export default function StaffDashboard() {
 
     const taskList = (data || []) as unknown as StaffTask[];
     setTasks(taskList);
+    setCounterSelections((current) => {
+      const next = { ...current };
+      taskList.forEach((task) => {
+        if (
+          task.collection_counter !== null ||
+          !Object.prototype.hasOwnProperty.call(current, task.id)
+        ) {
+          next[task.id] = task.collection_counter ?? "";
+        }
+      });
+      return next;
+    });
 
     if (!initializedTaskStatusesRef.current) {
       taskStatusesRef.current = new Map(
@@ -457,6 +484,105 @@ export default function StaffDashboard() {
     setAcceptingId(null);
   }
 
+  async function assignCounter(taskId: string) {
+    const task = tasks.find((item) => item.id === taskId);
+    const selectedCounter =
+      counterSelections[taskId] ?? task?.collection_counter ?? "";
+
+    const setFeedback = (feedback: CounterFeedback) => {
+      setCounterFeedback((current) => ({ ...current, [taskId]: feedback }));
+    };
+
+    if (!task || task.status !== "accepted") {
+      setFeedback({
+        type: "error",
+        text: "Accept this task before assigning a counter.",
+      });
+      return;
+    }
+
+    if (
+      staffRole !== "admin" &&
+      task.assigned_staff_id !== staffId
+    ) {
+      setFeedback({
+        type: "error",
+        text: "You can assign counters only to your accepted tasks.",
+      });
+      return;
+    }
+
+    if (!selectedCounter) {
+      setFeedback({ type: "error", text: "Choose a counter first." });
+      return;
+    }
+
+    setAssigningCounterTaskId(taskId);
+    setFeedback({ type: "success", text: "" });
+
+    try {
+      const { error: rpcError } = await supabase.rpc(
+        "assign_collection_counter",
+        { p_task_id: task.id, p_counter: selectedCounter }
+      );
+
+      if (rpcError) {
+        console.error("Counter assignment failed:", rpcError);
+        setFeedback({ type: "error", text: rpcError.message });
+        return;
+      }
+
+      const { data: savedTask, error: verifyError } = await supabase
+        .from("staff_tasks")
+        .select("id, collection_counter")
+        .eq("id", task.id)
+        .maybeSingle();
+
+      if (
+        verifyError ||
+        !savedTask ||
+        savedTask.collection_counter !== selectedCounter
+      ) {
+        console.error(
+          "Counter assignment could not be verified:",
+          verifyError
+        );
+        setFeedback({
+          type: "error",
+          text: "The assignment request completed, but the saved counter could not be verified. Refresh the task before trying again.",
+        });
+        return;
+      }
+
+      setTasks((current) =>
+        current.map((item) =>
+          item.id === task.id
+            ? { ...item, collection_counter: selectedCounter }
+            : item
+        )
+      );
+      setCounterSelections((current) => ({
+        ...current,
+        [task.id]: selectedCounter,
+      }));
+      setFeedback({
+        type: "success",
+        text: `${selectedCounter} assigned successfully.`,
+      });
+    } catch (assignmentError) {
+      console.error("Unexpected counter assignment error:", assignmentError);
+      setFeedback({
+        type: "error",
+        text:
+          assignmentError instanceof Error
+            ? assignmentError.message
+            : "Could not assign the counter. Please try again.",
+      });
+    } finally {
+      setAssigningCounterTaskId(null);
+    }
+  }
+
   const focusedTask = tasks.find((task) => task.id === focusedTaskId);
   const availableTasks = tasks.filter(
     (task) =>
@@ -467,8 +593,8 @@ export default function StaffDashboard() {
 
   const myTasks = tasks.filter(
     (task) =>
-      task.assigned_staff_id === staffId &&
       task.status === "accepted" &&
+      (staffRole === "admin" || task.assigned_staff_id === staffId) &&
       task.id !== focusedTaskId
   );
 
@@ -519,6 +645,109 @@ export default function StaffDashboard() {
           <p>
             Requested: {new Date(task.requested_at).toLocaleString()}
           </p>
+        </div>
+
+        <div className="mt-4 rounded-xl border border-[#B6A58A]/50 bg-[#F7F5EE] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-[#173B2F]">
+              Collection counter
+            </p>
+            <p className="rounded-full bg-white px-3 py-1 text-sm font-semibold text-[#355E3B]">
+              {task.collection_counter || "Not assigned"}
+            </p>
+          </div>
+
+          {task.status === "accepted" &&
+            (staffRole === "admin" ||
+              task.assigned_staff_id === staffId) && (
+              <>
+                <label
+                  htmlFor={`collection-counter-${task.id}`}
+                  className="mt-3 block text-sm font-medium text-[#173B2F]"
+                >
+                  Assign or change counter
+                </label>
+                <select
+                  id={`collection-counter-${task.id}`}
+                  value={
+                    counterSelections[task.id] ??
+                    task.collection_counter ??
+                    ""
+                  }
+                  onChange={(event) => {
+                    const value = event.currentTarget.value;
+                    if (
+                      value === "Counter 1" ||
+                      value === "Counter 2" ||
+                      value === "Counter 3"
+                    ) {
+                      setCounterSelections((current) => ({
+                        ...current,
+                        [task.id]: value,
+                      }));
+                    }
+                  }}
+                  aria-describedby={`collection-counter-help-${task.id}`}
+                  className="mt-2 min-h-11 w-full rounded-lg border border-[#B6A58A] bg-white px-3 text-sm text-[#173B2F]"
+                >
+                  <option value="">Choose a counter</option>
+                  <option value="Counter 1">Counter 1</option>
+                  <option value="Counter 2">Counter 2</option>
+                  <option value="Counter 3">Counter 3</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => void assignCounter(task.id)}
+                  disabled={
+                    assigningCounterTaskId !== null ||
+                    !(counterSelections[task.id] ?? task.collection_counter)
+                  }
+                  className="mt-3 w-full rounded-lg bg-[#355E3B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {assigningCounterTaskId === task.id
+                    ? "Saving counter..."
+                    : "Save assignment"}
+                </button>
+                <p
+                  id={`collection-counter-help-${task.id}`}
+                  className="mt-2 text-xs leading-5 text-[#6B756C]"
+                >
+                  Assignments are saved to this accepted task.
+                </p>
+              </>
+            )}
+
+          {task.status === "pending" && (
+            <p className="mt-2 text-xs leading-5 text-[#6B756C]">
+              Accept this task before assigning a counter.
+            </p>
+          )}
+
+          {task.status === "accepted" &&
+            staffRole !== "admin" &&
+            task.assigned_staff_id !== staffId && (
+              <p className="mt-2 text-xs leading-5 text-[#6B756C]">
+                Only the assigned staff member or an admin can change this
+                counter.
+              </p>
+            )}
+
+          {counterFeedback[task.id]?.text && (
+            <p
+              role={
+                counterFeedback[task.id].type === "error"
+                  ? "alert"
+                  : "status"
+              }
+              className={`mt-3 text-sm ${
+                counterFeedback[task.id].type === "error"
+                  ? "text-red-700"
+                  : "text-[#355E3B]"
+              }`}
+            >
+              {counterFeedback[task.id].text}
+            </p>
+          )}
         </div>
 
         {showAccept && (
@@ -771,7 +1000,7 @@ export default function StaffDashboard() {
         <section>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-xl font-bold text-[#173B2F]">
-              My Accepted Tasks
+              {staffRole === "admin" ? "Accepted Tasks" : "My Accepted Tasks"}
             </h2>
 
             <div className="flex items-center gap-3">

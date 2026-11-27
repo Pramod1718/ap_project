@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Html5Qrcode,
@@ -37,6 +38,8 @@ export default function ScanPage() {
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const processingRef = useRef(false);
+  const requestCollectionInFlightRef = useRef(false);
+  const collectionSubmissionLockedRef = useRef(false);
 
   const [accessReady, setAccessReady] = useState(false);
   const [sessionId, setSessionId] = useState("");
@@ -97,7 +100,13 @@ export default function ScanPage() {
 
   // Load the current shopping session's cart.
   const loadCart = useCallback(async () => {
-    if (!sessionId) return;
+    if (!sessionId) {
+      return {
+        success: false,
+        items: [] as CartItem[],
+        message: "Could not identify your active shopping session.",
+      };
+    }
 
     setCartLoading(true);
 
@@ -123,14 +132,34 @@ export default function ScanPage() {
 
       if (error) {
         console.error("Cart loading error:", error);
-        setMessage("Could not load your cart.");
-        return;
+        const message =
+          typeof error === "object" &&
+          error !== null &&
+          "message" in error &&
+          typeof error.message === "string"
+            ? error.message
+            : "Could not load your cart.";
+        setMessage(message);
+        return { success: false, items: [] as CartItem[], message };
       }
 
-      setCart((data || []) as unknown as CartItem[]);
+      const items = (data || []) as unknown as CartItem[];
+      if (items.length === 0) {
+        collectionSubmissionLockedRef.current = false;
+      }
+      setCart(items);
+      return { success: true, items, message: "" };
     } catch (error) {
       console.error("Unexpected cart loading error:", error);
-      setMessage("Something went wrong while loading your cart.");
+      const message =
+        typeof error === "object" &&
+        error !== null &&
+        "message" in error &&
+        typeof error.message === "string"
+          ? error.message
+          : "Something went wrong while loading your cart.";
+      setMessage(message);
+      return { success: false, items: [] as CartItem[], message };
     } finally {
       setCartLoading(false);
     }
@@ -327,7 +356,10 @@ export default function ScanPage() {
         if (error) throw error;
       }
 
-      await loadCart();
+      const refreshResult = await loadCart();
+      if (refreshResult.success && refreshResult.items.length > 0) {
+        collectionSubmissionLockedRef.current = false;
+      }
       setMessage(`${product.name} added to your cart successfully!`);
       setProduct(null);
     } catch (error) {
@@ -409,18 +441,31 @@ export default function ScanPage() {
 
   // Submit the current customer cart to the original cart and staff.
   async function requestCollection() {
-    if (!sessionId || cart.length === 0 || cartBusy) return;
+    if (
+      requestCollectionInFlightRef.current ||
+      collectionSubmissionLockedRef.current ||
+      !sessionId ||
+      cart.length === 0 ||
+      cartBusy
+    ) {
+      return;
+    }
 
-    const confirmed = window.confirm(
-      "Send all products in your cart to staff for collection?"
-    );
-
-    if (!confirmed) return;
-
-    setCartBusy(true);
-    setMessage("");
+    requestCollectionInFlightRef.current = true;
 
     try {
+      const confirmed = window.confirm(
+        "Send all products in your cart to staff for collection?"
+      );
+
+      if (!confirmed) {
+        requestCollectionInFlightRef.current = false;
+        return;
+      }
+
+      setCartBusy(true);
+      setMessage("");
+
       const supabase = createClient();
 
       const { data, error } = await supabase.rpc(
@@ -429,7 +474,35 @@ export default function ScanPage() {
 
       if (error) throw error;
 
-      // The submitted rows are now locked. The active customer cart is empty.
+      const uuidPattern =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+      if (typeof data !== "string" || !uuidPattern.test(data)) {
+        throw new Error(
+          "The collection request response was invalid. Your cart was not cleared."
+        );
+      }
+
+      collectionSubmissionLockedRef.current = true;
+
+      const refreshResult = await loadCart();
+
+      if (!refreshResult.success) {
+        setCart([]);
+        setProduct(null);
+        setMessage(
+          "Your collection request was submitted successfully, but the cart could not be refreshed. Please refresh the page to verify the cart is empty."
+        );
+        return;
+      }
+
+      if (refreshResult.items.length > 0) {
+        setMessage(
+          "The collection request was sent, but active cart items remain. Please refresh or try again."
+        );
+        return;
+      }
+
       setCart([]);
       setProduct(null);
       setMessage(
@@ -437,15 +510,20 @@ export default function ScanPage() {
       );
 
       console.log("Original cart created:", data);
-      await loadCart();
     } catch (error) {
       console.error("Request collection error:", error);
-      setMessage(
-        error instanceof Error
+      const errorMessage =
+        typeof error === "object" &&
+        error !== null &&
+        "message" in error &&
+        typeof error.message === "string"
           ? error.message
-          : "Could not send your collection request. Please try again."
-      );
+          : error instanceof Error
+            ? error.message
+            : "Could not send your collection request. Please try again.";
+      setMessage(errorMessage);
     } finally {
+      requestCollectionInFlightRef.current = false;
       setCartBusy(false);
     }
   }
@@ -616,6 +694,12 @@ export default function ScanPage() {
             <span className="rounded-full bg-[#F7F5EE] px-4 py-2 text-sm font-semibold text-[#355E3B]">
               {cart.reduce((sum, item) => sum + item.quantity, 0)} items
             </span>
+            <Link
+              href="/customer/cart"
+              className="rounded-full border border-[#B6A58A] px-4 py-2 text-sm font-semibold text-[#173B2F] transition hover:bg-[#F7F5EE]"
+            >
+              My Cart
+            </Link>
           </div>
 
           {cartLoading ? (

@@ -7,10 +7,19 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
 type TaskStatus = "pending" | "accepted" | "collected" | "cancelled";
+type CollectionCounter = "Counter 1" | "Counter 2" | "Counter 3";
+type CustomerNotification = {
+  id: string;
+  product_name: string;
+  counter: CollectionCounter;
+  assigned_at: string;
+  is_read: boolean;
+};
 
 type CollectionTask = {
   id: string;
   status: TaskStatus;
+  collection_counter: CollectionCounter | null;
   requested_at: string;
   accepted_at: string | null;
   collected_at: string | null;
@@ -116,6 +125,15 @@ function ChevronIcon({ expanded }: { expanded: boolean }) {
   );
 }
 
+function BellIcon() {
+  return (
+    <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+      <path d="M10 21h4" />
+    </svg>
+  );
+}
+
 export default function CustomerDashboard() {
   const router = useRouter();
 
@@ -131,8 +149,20 @@ export default function CustomerDashboard() {
   const [activeSessionId, setActiveSessionId] = useState("");
   const [activeSessionCode, setActiveSessionCode] = useState("");
   const [collectionTasks, setCollectionTasks] = useState<CollectionTask[]>([]);
+  const [counterNotification, setCounterNotification] = useState("");
   const [trackerError, setTrackerError] = useState("");
+  const [customerNotifications, setCustomerNotifications] = useState<
+    CustomerNotification[]
+  >([]);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationsLoading, setNotificationsLoading] = useState(true);
+  const [notificationError, setNotificationError] = useState("");
   const trackerRequestIdRef = useRef(0);
+  const counterSnapshotRef = useRef(
+    new Map<string, CollectionCounter | null>()
+  );
+  const counterSnapshotSessionIdRef = useRef("");
 
   const loadCollectionTracker = useCallback(async () => {
     const requestId = ++trackerRequestIdRef.current;
@@ -148,6 +178,9 @@ export default function CustomerDashboard() {
         setActiveSessionId("");
         setActiveSessionCode("");
         setCollectionTasks([]);
+        setCounterNotification("");
+        counterSnapshotRef.current.clear();
+        counterSnapshotSessionIdRef.current = "";
         setTrackerState("error");
         setTrackerError("Sign-in could not be verified.");
         return;
@@ -179,6 +212,9 @@ export default function CustomerDashboard() {
         setActiveSessionId("");
         setActiveSessionCode("");
         setCollectionTasks([]);
+        setCounterNotification("");
+        counterSnapshotRef.current.clear();
+        counterSnapshotSessionIdRef.current = "";
         setTrackerState("empty");
         setTrackerError("");
         return;
@@ -188,12 +224,20 @@ export default function CustomerDashboard() {
         setActiveSessionId("");
         setActiveSessionCode("");
         setCollectionTasks([]);
+        setCounterNotification("");
+        counterSnapshotRef.current.clear();
+        counterSnapshotSessionIdRef.current = "";
         setTrackerState("error");
         setTrackerError("Your active shopping session could not be identified uniquely.");
         return;
       }
 
       const session = sessions[0];
+      if (counterSnapshotSessionIdRef.current !== session.id) {
+        counterSnapshotRef.current.clear();
+        counterSnapshotSessionIdRef.current = session.id;
+        setCounterNotification("");
+      }
       setActiveSessionId(session.id);
       setActiveSessionCode(String(session.session_code));
 
@@ -202,6 +246,7 @@ export default function CustomerDashboard() {
         .select(`
           id,
           status,
+          collection_counter,
           requested_at,
           accepted_at,
           collected_at,
@@ -230,7 +275,36 @@ export default function CustomerDashboard() {
         return;
       }
 
-      setCollectionTasks((taskRows || []) as unknown as CollectionTask[]);
+      const currentTasks = (taskRows || []) as unknown as CollectionTask[];
+      const previousCounters = counterSnapshotRef.current;
+      const changedCounters = currentTasks.filter((task) => {
+        if (task.collection_counter === null) return false;
+        if (previousCounters.has(task.id)) {
+          return previousCounters.get(task.id) !== task.collection_counter;
+        }
+        return previousCounters.size > 0;
+      });
+
+      if (changedCounters.length === 1) {
+        const changedTask = changedCounters[0];
+        const previousCounter = previousCounters.get(changedTask.id);
+        setCounterNotification(
+          previousCounter
+            ? `Your counter changed to ${changedTask.collection_counter}.`
+            : `${changedTask.collection_counter} was assigned to one of your collection requests.`
+        );
+      } else if (changedCounters.length > 1) {
+        setCounterNotification(
+          `Counter assignments changed for ${changedCounters.length} of your collection requests.`
+        );
+      }
+
+      const nextCounterSnapshot = new Map<string, CollectionCounter | null>();
+      currentTasks.forEach((task) => {
+        nextCounterSnapshot.set(task.id, task.collection_counter);
+      });
+      counterSnapshotRef.current = nextCounterSnapshot;
+      setCollectionTasks(currentTasks);
       setTrackerState("ready");
       setTrackerError("");
     } catch (error) {
@@ -243,6 +317,53 @@ export default function CustomerDashboard() {
       setTrackerState("error");
       setTrackerError("Collection status could not be refreshed.");
     }
+  }, []);
+
+  const loadCustomerNotifications = useCallback(async () => {
+    const supabase = createClient();
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+
+    if (authError || !authData.user) {
+      if (authError) {
+        console.error("Customer notification authentication failed:", authError);
+      }
+      setCustomerNotifications([]);
+      setUnreadNotificationCount(0);
+      setNotificationsLoading(false);
+      setNotificationError("Notifications could not be loaded.");
+      return;
+    }
+
+    const notificationsRequest = supabase
+      .from("customer_notifications")
+      .select("id, product_name, counter, assigned_at, is_read")
+      .eq("customer_id", authData.user.id)
+      .order("assigned_at", { ascending: false })
+      .limit(50);
+    const unreadCountRequest = supabase
+      .from("customer_notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("customer_id", authData.user.id)
+      .eq("is_read", false);
+    const [
+      { data, error },
+      { count, error: unreadCountError },
+    ] = await Promise.all([notificationsRequest, unreadCountRequest]);
+
+    if (error || unreadCountError) {
+      console.error(
+        "Customer notifications could not be loaded:",
+        error || unreadCountError
+      );
+      setNotificationsLoading(false);
+      setNotificationError("Notifications could not be loaded. Please try again.");
+      return;
+    }
+
+    setCustomerNotifications((data || []) as CustomerNotification[]);
+    setUnreadNotificationCount(count || 0);
+    setNotificationsLoading(false);
+    setNotificationError("");
   }, []);
 
   useEffect(() => {
@@ -372,6 +493,102 @@ export default function CustomerDashboard() {
     };
   }, [activeSessionId, loadCollectionTracker]);
 
+  useEffect(() => {
+    const supabase = createClient();
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
+
+    async function subscribeToCustomerNotifications() {
+      const { data: authData, error } = await supabase.auth.getUser();
+
+      if (cancelled) return;
+      if (error || !authData.user) {
+        setNotificationsLoading(false);
+        setCustomerNotifications([]);
+        setUnreadNotificationCount(0);
+        setNotificationError("Notifications could not be loaded.");
+        if (error) {
+          console.error("Customer notification authentication failed:", error);
+        }
+        return;
+      }
+
+      void loadCustomerNotifications();
+      channel = supabase
+        .channel(`customer-notifications-${authData.user.id}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "customer_notifications",
+            filter: `customer_id=eq.${authData.user.id}`,
+          },
+          () => {
+            void loadCustomerNotifications();
+          }
+        )
+        .subscribe((status) => {
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            console.error(
+              "Customer notification Realtime is unavailable; polling remains active."
+            );
+          }
+        });
+    }
+
+    void subscribeToCustomerNotifications();
+    const pollingInterval = window.setInterval(() => {
+      void loadCustomerNotifications();
+    }, 30000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(pollingInterval);
+      if (channel) {
+        void supabase.removeChannel(channel);
+      }
+    };
+  }, [loadCustomerNotifications]);
+
+  const markCustomerNotificationRead = async (notificationId: string) => {
+    const supabase = createClient();
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+
+    if (authError || !authData.user) {
+      setNotificationError("Sign in again to update this notification.");
+      if (authError) {
+        console.error("Customer notification authentication failed:", authError);
+      }
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from("customer_notifications")
+      .update({ is_read: true })
+      .eq("id", notificationId)
+      .eq("customer_id", authData.user.id)
+      .eq("is_read", false)
+      .select("id")
+      .maybeSingle();
+
+    if (error || !data) {
+      console.error("Customer notification could not be marked as read:", error);
+      setNotificationError("This notification could not be marked as read.");
+      return;
+    }
+
+    setCustomerNotifications((current) =>
+      current.map((notification) =>
+        notification.id === notificationId
+          ? { ...notification, is_read: true }
+          : notification
+      )
+    );
+    setUnreadNotificationCount((current) => Math.max(0, current - 1));
+    setNotificationError("");
+  };
+
   const handleLogout = async () => {
     setSigningOut(true);
     const supabase = createClient();
@@ -383,6 +600,13 @@ export default function CustomerDashboard() {
       return;
     }
 
+    counterSnapshotRef.current.clear();
+    counterSnapshotSessionIdRef.current = "";
+    setCounterNotification("");
+    setCollectionTasks([]);
+    setCustomerNotifications([]);
+    setUnreadNotificationCount(0);
+    setNotificationsOpen(false);
     router.replace("/login");
     router.refresh();
   };
@@ -405,7 +629,6 @@ export default function CustomerDashboard() {
     collectibleCount > 0
       ? Math.round((collectedCount / collectibleCount) * 100)
       : 0;
-
   const overallStatus =
     totalCount === 0
       ? "No requests"
@@ -479,13 +702,110 @@ export default function CustomerDashboard() {
             </p>
           </div>
 
-          <button
-            onClick={handleLogout}
-            disabled={signingOut}
-            className="rounded-full border border-white/30 px-5 py-2 text-sm font-medium hover:bg-white/10 disabled:opacity-50"
-          >
-            {signingOut ? "Signing out..." : "Log out"}
-          </button>
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotificationsOpen((open) => !open)}
+                aria-label={`Notifications${unreadNotificationCount ? `, ${unreadNotificationCount} unread` : ""}`}
+                aria-expanded={notificationsOpen}
+                aria-controls="customer-notifications-panel"
+                className="relative flex h-10 w-10 items-center justify-center rounded-full border border-white/30 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <BellIcon />
+                {unreadNotificationCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#A68A45] px-1 text-[10px] font-bold text-white">
+                    {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
+                  </span>
+                )}
+              </button>
+
+              {notificationsOpen && (
+                <section
+                  id="customer-notifications-panel"
+                  aria-label="Customer notifications"
+                  className="absolute right-0 top-full z-50 mt-3 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#B6A58A]/50 bg-white text-[#173B2F] shadow-xl"
+                >
+                  <div className="flex items-center justify-between border-b border-[#B6A58A]/30 px-4 py-3">
+                    <div>
+                      <h2 className="font-semibold">Notifications</h2>
+                      <p className="text-xs text-[#6B756D]">
+                        {unreadNotificationCount} unread
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setNotificationsOpen(false)}
+                      aria-label="Close notifications"
+                      className="rounded-full px-2 py-1 text-sm text-[#6B756D] hover:bg-[#F7F5EE]"
+                    >
+                      Close
+                    </button>
+                  </div>
+
+                  {notificationError && (
+                    <p role="alert" className="px-4 py-3 text-sm text-red-700">
+                      {notificationError}
+                    </p>
+                  )}
+                  {notificationsLoading ? (
+                    <p className="px-4 py-5 text-sm text-[#6B756D]">
+                      Loading notifications…
+                    </p>
+                  ) : customerNotifications.length === 0 ? (
+                    <p className="px-4 py-5 text-sm text-[#6B756D]">
+                      No counter notifications yet.
+                    </p>
+                  ) : (
+                    <ul className="max-h-96 divide-y divide-[#B6A58A]/25 overflow-y-auto">
+                      {customerNotifications.map((notification) => (
+                        <li key={notification.id}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void markCustomerNotificationRead(notification.id)
+                            }
+                            disabled={notification.is_read}
+                            className={`w-full px-4 py-3 text-left hover:bg-[#F7F5EE] disabled:cursor-default ${
+                              notification.is_read ? "bg-white" : "bg-[#F7F5EE]/70"
+                            }`}
+                          >
+                            <span className="flex items-start justify-between gap-3">
+                              <span className="min-w-0">
+                                <span className="block truncate text-sm font-semibold">
+                                  {notification.product_name}
+                                </span>
+                                <span className="mt-1 block text-sm text-[#355E3B]">
+                                  Collection counter: {notification.counter}
+                                </span>
+                                <time
+                                  dateTime={notification.assigned_at}
+                                  className="mt-1 block text-xs text-[#6B756D]"
+                                >
+                                  {new Date(notification.assigned_at).toLocaleString()}
+                                </time>
+                              </span>
+                              <span className="mt-1 shrink-0 text-xs font-medium text-[#A68A45]">
+                                {notification.is_read ? "Read" : "Unread"}
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              )}
+            </div>
+
+            <button
+              onClick={handleLogout}
+              disabled={signingOut}
+              className="rounded-full border border-white/30 px-5 py-2 text-sm font-medium hover:bg-white/10 disabled:opacity-50"
+            >
+              {signingOut ? "Signing out..." : "Log out"}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -555,6 +875,15 @@ export default function CustomerDashboard() {
                     </span>
                   ))}
                 </div>
+              )}
+
+              {trackerState === "ready" && counterNotification && (
+                <p
+                  role="status"
+                  className="mt-3 rounded-xl border border-[#B6A58A]/40 bg-[#F7F5EE] px-4 py-3 text-xs leading-5 text-[#6B756D]"
+                >
+                  {counterNotification}
+                </p>
               )}
             </div>
 
@@ -661,28 +990,34 @@ export default function CustomerDashboard() {
                                 </div>
                               </div>
 
-                              <span
-                                className={`inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-                                  task.status === "collected"
-                                    ? "bg-[#355E3B]/10 text-[#355E3B]"
-                                    : task.status === "cancelled"
-                                      ? "bg-red-50 text-red-700"
-                                      : task.status === "accepted"
-                                        ? "bg-blue-50 text-blue-700"
-                                        : "bg-[#F7F5EE] text-[#173B2F]"
-                                }`}
-                              >
-                                {task.status === "collected" ? (
-                                  <CheckIcon />
-                                ) : task.status === "cancelled" ? (
-                                  <CrossIcon />
-                                ) : task.status === "accepted" ? (
-                                  <UserCheckIcon />
-                                ) : (
-                                  <ClockIcon />
-                                )}
-                                {statusLabel}
-                              </span>
+                              <div className="flex flex-col items-start gap-2 sm:items-end">
+                                <span
+                                  className={`inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                                    task.status === "collected"
+                                      ? "bg-[#355E3B]/10 text-[#355E3B]"
+                                      : task.status === "cancelled"
+                                        ? "bg-red-50 text-red-700"
+                                        : task.status === "accepted"
+                                          ? "bg-blue-50 text-blue-700"
+                                          : "bg-[#F7F5EE] text-[#173B2F]"
+                                  }`}
+                                >
+                                  {task.status === "collected" ? (
+                                    <CheckIcon />
+                                  ) : task.status === "cancelled" ? (
+                                    <CrossIcon />
+                                  ) : task.status === "accepted" ? (
+                                    <UserCheckIcon />
+                                  ) : (
+                                    <ClockIcon />
+                                  )}
+                                  {statusLabel}
+                                </span>
+                                <p className="text-xs text-[#6B756D]">
+                                  Collection counter:{" "}
+                                  {task.collection_counter || "Not assigned yet"}
+                                </p>
+                              </div>
                             </div>
                           );
                         })}
@@ -805,9 +1140,12 @@ export default function CustomerDashboard() {
               View selected products, quantities and your total amount.
             </p>
 
-            <p className="text-xs text-[#A68A45] font-semibold mt-5">
-              Coming soon
-            </p>
+            <Link
+              href="/customer/cart"
+              className="inline-flex mt-5 items-center justify-center rounded-full bg-[#355E3B] text-white px-6 py-3 font-semibold hover:bg-[#173B2F] transition"
+            >
+              View My Cart
+            </Link>
           </div>
 
           {/* MY ORDERS */}

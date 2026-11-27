@@ -1,0 +1,593 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+
+type CartItem = {
+  id: string;
+  quantity: number;
+  products: {
+    id: string;
+    name: string;
+    price: number;
+    image_url: string | null;
+    unit: string | null;
+  } | null;
+};
+
+type CheckoutStep = "cart" | "confirmation" | "payment";
+type PaymentChoice = "online" | "collection";
+
+function formatPrice(amount: number) {
+  return `₹${amount.toFixed(2)}`;
+}
+
+export default function CustomerCartPage() {
+  const router = useRouter();
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [sessionCode, setSessionCode] = useState("");
+  const [accessLoading, setAccessLoading] = useState(true);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartLoading, setCartLoading] = useState(false);
+  const [cartBusy, setCartBusy] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>("cart");
+  const [paymentChoice, setPaymentChoice] = useState<PaymentChoice | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function checkAccess() {
+      try {
+        const supabase = createClient();
+        const { data: authData, error: authError } =
+          await supabase.auth.getUser();
+
+        if (cancelled) return;
+
+        if (authError || !authData.user) {
+          router.replace("/login");
+          return;
+        }
+
+        const { data: session, error: sessionError } = await supabase
+          .from("shopping_sessions")
+          .select("id, session_code")
+          .eq("customer_id", authData.user.id)
+          .eq("status", "active")
+          .order("started_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (cancelled) return;
+
+        if (sessionError) {
+          console.error("Shopping session loading error:", sessionError);
+          setErrorMessage("Could not load your active shopping session.");
+          return;
+        }
+
+        if (session) {
+          setSessionId(session.id);
+          setSessionCode(session.session_code);
+        }
+      } catch (error) {
+        if (cancelled) return;
+        console.error("Unexpected shopping session loading error:", error);
+        setErrorMessage("Could not load your active shopping session.");
+      } finally {
+        if (!cancelled) setAccessLoading(false);
+      }
+    }
+
+    void checkAccess();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
+
+  const loadCart = useCallback(async () => {
+    if (!sessionId) return;
+
+    setCartLoading(true);
+    setErrorMessage("");
+
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("shopping_cart_items")
+        .select(`
+          id,
+          quantity,
+          products (
+            id,
+            name,
+            price,
+            image_url,
+            unit
+          )
+        `)
+        .eq("shopping_session_id", sessionId)
+        .eq("status", "active")
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+
+      setCart((data || []) as unknown as CartItem[]);
+    } catch (error) {
+      console.error("Cart loading error:", error);
+      const message =
+        typeof error === "object" &&
+        error !== null &&
+        "message" in error &&
+        typeof error.message === "string"
+          ? error.message
+          : "Could not load your cart.";
+      setErrorMessage(message);
+    } finally {
+      setCartLoading(false);
+    }
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (sessionId) void loadCart();
+  }, [sessionId, loadCart]);
+
+  async function changeQuantity(item: CartItem, change: number) {
+    if (!sessionId || cartBusy) return;
+
+    setCartBusy(true);
+    setErrorMessage("");
+
+    try {
+      const supabase = createClient();
+      const newQuantity = item.quantity + change;
+
+      const { error } =
+        newQuantity <= 0
+          ? await supabase
+              .from("shopping_cart_items")
+              .delete()
+              .eq("id", item.id)
+              .eq("shopping_session_id", sessionId)
+              .eq("status", "active")
+          : await supabase
+              .from("shopping_cart_items")
+              .update({
+                quantity: newQuantity,
+                updated_at: new Date().toISOString(),
+              })
+              .eq("id", item.id)
+              .eq("shopping_session_id", sessionId)
+              .eq("status", "active");
+
+      if (error) throw error;
+      await loadCart();
+    } catch (error) {
+      console.error("Cart quantity update error:", error);
+      setErrorMessage("Could not update the quantity. Please try again.");
+    } finally {
+      setCartBusy(false);
+    }
+  }
+
+  async function removeItem(itemId: string) {
+    if (!sessionId || cartBusy) return;
+
+    setCartBusy(true);
+    setErrorMessage("");
+
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("shopping_cart_items")
+        .delete()
+        .eq("id", itemId)
+        .eq("shopping_session_id", sessionId)
+        .eq("status", "active");
+
+      if (error) throw error;
+      await loadCart();
+    } catch (error) {
+      console.error("Cart item removal error:", error);
+      setErrorMessage("Could not remove this product. Please try again.");
+    } finally {
+      setCartBusy(false);
+    }
+  }
+
+  const hasUnavailableProducts = cart.some((item) => !item.products);
+  const cartTotal = cart.reduce(
+    (total, item) =>
+      total + Number(item.products?.price ?? 0) * item.quantity,
+    0
+  );
+  const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
+
+  if (accessLoading) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#F7F5EE] px-4">
+        <p className="font-medium text-[#173B2F]">
+          Checking your shopping session...
+        </p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-[#F7F5EE] px-4 py-6 sm:py-10">
+      <div className="mx-auto max-w-5xl">
+        <nav className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/customer/dashboard"
+            className="text-sm font-semibold text-[#355E3B] hover:text-[#173B2F]"
+          >
+            ← Customer Dashboard
+          </Link>
+          <Link
+            href="/customer/scan"
+            className="rounded-full border border-[#B6A58A] px-4 py-2 text-sm font-semibold text-[#173B2F] transition hover:bg-white"
+          >
+            Scan Products
+          </Link>
+        </nav>
+
+        <section className="overflow-hidden rounded-3xl border border-[#B6A58A]/40 bg-white shadow-sm">
+          <header className="bg-[#173B2F] px-5 py-7 text-white sm:px-8 sm:py-9">
+            <p className="text-sm font-semibold uppercase tracking-wider text-[#D7C79E]">
+              PocketMart
+            </p>
+            <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h1 className="text-3xl font-bold sm:text-4xl">My Cart</h1>
+                <p className="mt-2 text-sm text-white/75">
+                  Review your selected products before collection.
+                </p>
+              </div>
+              {sessionCode && (
+                <span className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold">
+                  Shopping ID: {sessionCode}
+                </span>
+              )}
+            </div>
+          </header>
+
+          <div className="p-5 sm:p-8">
+            {errorMessage && (
+              <p
+                role="alert"
+                className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+              >
+                {errorMessage}
+              </p>
+            )}
+
+            {checkoutStep === "confirmation" ? (
+              <div className="mx-auto max-w-xl rounded-2xl bg-[#F7F5EE] p-6 text-center sm:p-10">
+                <div
+                  aria-hidden="true"
+                  className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#A68A45]/15 text-2xl text-[#173B2F]"
+                >
+                  ✓
+                </div>
+                <p className="mt-5 text-sm font-semibold uppercase tracking-wider text-[#A68A45]">
+                  Before checkout
+                </p>
+                <h2 className="mt-2 text-2xl font-bold text-[#173B2F] sm:text-3xl">
+                  Have you finished shopping?
+                </h2>
+                <p className="mt-3 text-sm leading-6 text-gray-600">
+                  You can confirm to view the payment options, or go back to
+                  continue editing your cart.
+                </p>
+                <div className="mt-7 grid gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaymentChoice(null);
+                      setCheckoutStep("payment");
+                    }}
+                    className="min-h-12 rounded-full bg-[#355E3B] px-6 py-3 font-semibold text-white transition hover:bg-[#173B2F]"
+                  >
+                    Yes, continue
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutStep("cart")}
+                    className="min-h-12 rounded-full border border-[#B6A58A] bg-white px-6 py-3 font-semibold text-[#173B2F] transition hover:bg-[#F7F5EE]"
+                  >
+                    Go back to cart
+                  </button>
+                </div>
+              </div>
+            ) : checkoutStep === "payment" ? (
+              <div className="mx-auto max-w-2xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPaymentChoice(null);
+                    setCheckoutStep("confirmation");
+                  }}
+                  className="mb-5 text-sm font-semibold text-[#355E3B] hover:text-[#173B2F]"
+                >
+                  ← Back
+                </button>
+                <div className="rounded-2xl bg-[#F7F5EE] p-5 sm:p-8">
+                  <p className="text-sm font-semibold uppercase tracking-wider text-[#A68A45]">
+                    Payment options
+                  </p>
+                  <h2 className="mt-2 text-2xl font-bold text-[#173B2F] sm:text-3xl">
+                    How would you like to pay?
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-gray-600">
+                    Choose your preferred payment method. Checkout is not
+                    available yet, so your choice will not be saved or
+                    submitted.
+                  </p>
+
+                  <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      aria-pressed={paymentChoice === "online"}
+                      onClick={() => setPaymentChoice("online")}
+                      className={`min-h-36 rounded-2xl border p-5 text-left transition ${
+                        paymentChoice === "online"
+                          ? "border-[#355E3B] bg-white ring-2 ring-[#355E3B]/20"
+                          : "border-[#B6A58A]/60 bg-white hover:border-[#355E3B]"
+                      }`}
+                    >
+                      <span className="block font-bold text-[#173B2F]">
+                        Pay Online
+                      </span>
+                      <span className="mt-2 block text-sm leading-6 text-gray-600">
+                        Choose to pay online. No payment is taken or marked as
+                        paid here.
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={paymentChoice === "collection"}
+                      onClick={() => setPaymentChoice("collection")}
+                      className={`min-h-36 rounded-2xl border p-5 text-left transition ${
+                        paymentChoice === "collection"
+                          ? "border-[#355E3B] bg-white ring-2 ring-[#355E3B]/20"
+                          : "border-[#B6A58A]/60 bg-white hover:border-[#355E3B]"
+                      }`}
+                    >
+                      <span className="block font-bold text-[#173B2F]">
+                        Pay at Collection Counter
+                      </span>
+                      <span className="mt-2 block text-sm leading-6 text-gray-600">
+                        Choose to pay when you collect. No pending payment is
+                        recorded here.
+                      </span>
+                    </button>
+                  </div>
+
+                  {paymentChoice && (
+                    <p
+                      role="status"
+                      className="mt-5 rounded-xl border border-[#B6A58A]/60 bg-white p-4 text-sm leading-6 text-[#173B2F]"
+                    >
+                      {paymentChoice === "online"
+                        ? "Online payment is not set up yet. No payment has been processed and this choice has not been saved."
+                        : "Counter payment is not set up yet. No pending payment has been recorded and this choice has not been saved."}{" "}
+                      Your cart and shopping session are unchanged.
+                    </p>
+                  )}
+
+                  <div className="mt-6 rounded-xl border border-[#A68A45]/30 bg-white/70 p-4 text-sm leading-6 text-gray-600">
+                    Checkout cannot be completed yet. Payment verification and
+                    recording a payment choice require a confirmed database
+                    workflow. Your cart remains available to edit.
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaymentChoice(null);
+                      setCheckoutStep("cart");
+                    }}
+                    className="mt-6 min-h-12 w-full rounded-full border border-[#B6A58A] bg-white px-6 py-3 font-semibold text-[#173B2F] transition hover:bg-[#F7F5EE]"
+                  >
+                    Return to My Cart
+                  </button>
+                </div>
+              </div>
+            ) : !sessionId ? (
+              <div className="rounded-2xl bg-[#F7F5EE] p-6 text-center sm:p-10">
+                <h2 className="text-xl font-bold text-[#173B2F]">
+                  No active shopping session
+                </h2>
+                <p className="mt-2 text-sm text-gray-600">
+                  Start shopping from your dashboard to add products to your cart.
+                </p>
+                <Link
+                  href="/customer/dashboard"
+                  className="mt-5 inline-flex rounded-full bg-[#355E3B] px-6 py-3 font-semibold text-white transition hover:bg-[#173B2F]"
+                >
+                  Go to Dashboard
+                </Link>
+              </div>
+            ) : cartLoading && cart.length === 0 ? (
+              <p className="rounded-2xl bg-[#F7F5EE] p-8 text-center text-[#6B756D]">
+                Loading your active products...
+              </p>
+            ) : cart.length === 0 ? (
+              <div className="rounded-2xl bg-[#F7F5EE] p-6 text-center sm:p-10">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#A68A45]/10 text-2xl">
+                  🛒
+                </div>
+                <h2 className="mt-4 text-xl font-bold text-[#173B2F]">
+                  Your cart is empty
+                </h2>
+                <p className="mt-2 text-sm text-gray-600">
+                  Scan a product to add it to your shopping list.
+                </p>
+                <Link
+                  href="/customer/scan"
+                  className="mt-5 inline-flex rounded-full bg-[#355E3B] px-6 py-3 font-semibold text-white transition hover:bg-[#173B2F]"
+                >
+                  Scan Products
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-bold text-[#173B2F]">
+                    Active products
+                  </h2>
+                  <span className="rounded-full bg-[#F7F5EE] px-3 py-1.5 text-sm font-semibold text-[#355E3B]">
+                    {itemCount} {itemCount === 1 ? "item" : "items"}
+                  </span>
+                </div>
+
+                {cart.map((item) => {
+                  const product = item.products;
+                  const unitPrice = Number(product?.price ?? 0);
+
+                  return (
+                    <article
+                      key={item.id}
+                      className="grid gap-4 rounded-2xl border border-[#B6A58A]/40 p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:p-5"
+                    >
+                      {product?.image_url ? (
+                        <img
+                          src={product.image_url}
+                          alt={product.name}
+                          className="h-20 w-20 rounded-xl bg-[#F7F5EE] object-contain sm:h-24 sm:w-24"
+                        />
+                      ) : (
+                        <div
+                          aria-hidden="true"
+                          className="flex h-20 w-20 items-center justify-center rounded-xl bg-[#F7F5EE] text-2xl text-[#A68A45] sm:h-24 sm:w-24"
+                        >
+                          🛍️
+                        </div>
+                      )}
+
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-[#173B2F]">
+                          {product?.name ?? "Product details unavailable"}
+                        </h3>
+                        {product ? (
+                          <>
+                            <p className="mt-1 text-sm text-gray-600">
+                              {formatPrice(unitPrice)}{" "}
+                              {product.unit ? `/ ${product.unit}` : "each"}
+                            </p>
+                            <p className="mt-2 font-semibold text-[#355E3B]">
+                              Subtotal:{" "}
+                              {formatPrice(unitPrice * item.quantity)}
+                            </p>
+                          </>
+                        ) : (
+                          <p className="mt-1 text-sm text-red-700">
+                            Price and subtotal unavailable
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => void changeQuantity(item, -1)}
+                            disabled={cartBusy}
+                            aria-label={`Decrease quantity of ${product?.name ?? "product"}`}
+                            className="h-10 w-10 rounded-full border border-[#B6A58A] text-lg font-bold text-[#173B2F] transition hover:bg-[#F7F5EE] disabled:opacity-50"
+                          >
+                            −
+                          </button>
+                          <span className="min-w-6 text-center font-semibold text-[#173B2F]">
+                            {item.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void changeQuantity(item, 1)}
+                            disabled={cartBusy}
+                            aria-label={`Increase quantity of ${product?.name ?? "product"}`}
+                            className="h-10 w-10 rounded-full bg-[#355E3B] text-lg font-bold text-white transition hover:bg-[#173B2F] disabled:opacity-50"
+                          >
+                            +
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void removeItem(item.id)}
+                          disabled={cartBusy}
+                          className="text-sm font-semibold text-red-600 hover:text-red-800 disabled:opacity-50"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+
+            {checkoutStep === "cart" && (
+              <>
+                <div className="mt-6 border-t border-[#B6A58A]/50 pt-5">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-lg font-semibold text-[#173B2F]">
+                      Total amount
+                    </span>
+                    <span className="text-2xl font-bold text-[#355E3B]">
+                      {hasUnavailableProducts
+                        ? "Unavailable"
+                        : formatPrice(cartTotal)}
+                    </span>
+                  </div>
+                  {hasUnavailableProducts && (
+                    <p className="mt-2 text-right text-sm text-red-700">
+                      Some product details could not be loaded, so the total
+                      may be incomplete.
+                    </p>
+                  )}
+                </div>
+
+                <div className="mt-6">
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutStep("confirmation")}
+                    disabled={
+                      !sessionId ||
+                      cart.length === 0 ||
+                      hasUnavailableProducts ||
+                      cartBusy ||
+                      cartLoading
+                    }
+                    className="w-full rounded-full bg-[#A68A45] px-6 py-4 font-semibold text-white transition hover:bg-[#8F7539] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    Checkout
+                  </button>
+                  <p className="mt-3 text-center text-sm text-gray-600">
+                    Review checkout options. Your cart stays saved until
+                    checkout can be safely completed.
+                  </p>
+                  <p className="mt-2 text-center text-sm">
+                    <Link
+                      href="/customer/scan"
+                      className="font-semibold text-[#355E3B] underline hover:text-[#173B2F]"
+                    >
+                      Continue scanning or request collection
+                    </Link>
+                  </p>
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+
+        <p className="mt-5 text-center text-sm text-gray-500">
+          Scan. Select. Collect.
+        </p>
+      </div>
+    </main>
+  );
+}
