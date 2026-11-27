@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -20,21 +21,39 @@ type CartItem = {
 type CheckoutStep = "cart" | "confirmation" | "payment";
 type PaymentChoice = "online" | "collection";
 
+type CheckoutBill = {
+  cart_id: string;
+  bill_id: string;
+  bill_number: number;
+  subtotal: number;
+  gst_total: number;
+  total_amount: number;
+  bill_status: string;
+};
+
 function formatPrice(amount: number) {
   return `₹${amount.toFixed(2)}`;
 }
 
 export default function CustomerCartPage() {
   const router = useRouter();
+
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [sessionCode, setSessionCode] = useState("");
   const [accessLoading, setAccessLoading] = useState(true);
+
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartLoading, setCartLoading] = useState(false);
   const [cartBusy, setCartBusy] = useState(false);
+
   const [errorMessage, setErrorMessage] = useState("");
   const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>("cart");
-  const [paymentChoice, setPaymentChoice] = useState<PaymentChoice | null>(null);
+  const [paymentChoice, setPaymentChoice] =
+    useState<PaymentChoice | null>(null);
+
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutBill, setCheckoutBill] =
+    useState<CheckoutBill | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -42,6 +61,7 @@ export default function CustomerCartPage() {
     async function checkAccess() {
       try {
         const supabase = createClient();
+
         const { data: authData, error: authError } =
           await supabase.auth.getUser();
 
@@ -75,6 +95,7 @@ export default function CustomerCartPage() {
         }
       } catch (error) {
         if (cancelled) return;
+
         console.error("Unexpected shopping session loading error:", error);
         setErrorMessage("Could not load your active shopping session.");
       } finally {
@@ -97,6 +118,7 @@ export default function CustomerCartPage() {
 
     try {
       const supabase = createClient();
+
       const { data, error } = await supabase
         .from("shopping_cart_items")
         .select(`
@@ -119,6 +141,7 @@ export default function CustomerCartPage() {
       setCart((data || []) as unknown as CartItem[]);
     } catch (error) {
       console.error("Cart loading error:", error);
+
       const message =
         typeof error === "object" &&
         error !== null &&
@@ -126,6 +149,7 @@ export default function CustomerCartPage() {
         typeof error.message === "string"
           ? error.message
           : "Could not load your cart.";
+
       setErrorMessage(message);
     } finally {
       setCartLoading(false);
@@ -165,6 +189,7 @@ export default function CustomerCartPage() {
               .eq("status", "active");
 
       if (error) throw error;
+
       await loadCart();
     } catch (error) {
       console.error("Cart quantity update error:", error);
@@ -182,6 +207,7 @@ export default function CustomerCartPage() {
 
     try {
       const supabase = createClient();
+
       const { error } = await supabase
         .from("shopping_cart_items")
         .delete()
@@ -190,6 +216,7 @@ export default function CustomerCartPage() {
         .eq("status", "active");
 
       if (error) throw error;
+
       await loadCart();
     } catch (error) {
       console.error("Cart item removal error:", error);
@@ -199,13 +226,77 @@ export default function CustomerCartPage() {
     }
   }
 
+  async function submitCheckout() {
+    if (checkoutBusy || !sessionId || cart.length === 0) return;
+
+    setCheckoutBusy(true);
+    setErrorMessage("");
+
+    try {
+      const supabase = createClient();
+
+      const { data, error } = await supabase.rpc(
+        "submit_cart_for_checkout"
+      );
+
+      if (error) throw error;
+
+      const result = Array.isArray(data) ? data[0] : data;
+
+      if (
+        !result ||
+        !result.bill_id ||
+        !result.cart_id ||
+        !Number.isFinite(Number(result.total_amount)) ||
+        Number(result.total_amount) < 0
+      ) {
+        throw new Error(
+          "The bill could not be generated. Please try again."
+        );
+      }
+
+      setCheckoutBill({
+        cart_id: result.cart_id,
+        bill_id: result.bill_id,
+        bill_number: Number(result.bill_number),
+        subtotal: Number(result.subtotal),
+        gst_total: Number(result.gst_total),
+        total_amount: Number(result.total_amount),
+        bill_status: result.bill_status,
+      });
+
+      setCart([]);
+      setPaymentChoice(null);
+      setCheckoutStep("payment");
+    } catch (error) {
+      console.error("Checkout submission error:", error);
+
+      const message =
+        typeof error === "object" &&
+        error !== null &&
+        "message" in error &&
+        typeof error.message === "string"
+          ? error.message
+          : "Checkout failed. Please try again.";
+
+      setErrorMessage(message);
+    } finally {
+      setCheckoutBusy(false);
+    }
+  }
+
   const hasUnavailableProducts = cart.some((item) => !item.products);
+
   const cartTotal = cart.reduce(
     (total, item) =>
       total + Number(item.products?.price ?? 0) * item.quantity,
     0
   );
-  const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
+
+  const itemCount = cart.reduce(
+    (total, item) => total + item.quantity,
+    0
+  );
 
   if (accessLoading) {
     return (
@@ -227,6 +318,7 @@ export default function CustomerCartPage() {
           >
             ← Customer Dashboard
           </Link>
+
           <Link
             href="/customer/scan"
             className="rounded-full border border-[#B6A58A] px-4 py-2 text-sm font-semibold text-[#173B2F] transition hover:bg-white"
@@ -240,13 +332,18 @@ export default function CustomerCartPage() {
             <p className="text-sm font-semibold uppercase tracking-wider text-[#D7C79E]">
               PocketMart
             </p>
+
             <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h1 className="text-3xl font-bold sm:text-4xl">My Cart</h1>
+                <h1 className="text-3xl font-bold sm:text-4xl">
+                  My Cart
+                </h1>
+
                 <p className="mt-2 text-sm text-white/75">
                   Review your selected products before collection.
                 </p>
               </div>
+
               {sessionCode && (
                 <span className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold">
                   Shopping ID: {sessionCode}
@@ -273,31 +370,37 @@ export default function CustomerCartPage() {
                 >
                   ✓
                 </div>
+
                 <p className="mt-5 text-sm font-semibold uppercase tracking-wider text-[#A68A45]">
                   Before checkout
                 </p>
+
                 <h2 className="mt-2 text-2xl font-bold text-[#173B2F] sm:text-3xl">
                   Have you finished shopping?
                 </h2>
+
                 <p className="mt-3 text-sm leading-6 text-gray-600">
-                  You can confirm to view the payment options, or go back to
-                  continue editing your cart.
+                  Confirm to submit your cart and generate your GST bill.
+                  You can also go back to continue editing your cart.
                 </p>
+
                 <div className="mt-7 grid gap-3 sm:grid-cols-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setPaymentChoice(null);
-                      setCheckoutStep("payment");
-                    }}
-                    className="min-h-12 rounded-full bg-[#355E3B] px-6 py-3 font-semibold text-white transition hover:bg-[#173B2F]"
+                    onClick={() => void submitCheckout()}
+                    disabled={checkoutBusy}
+                    className="min-h-12 rounded-full bg-[#355E3B] px-6 py-3 font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    Yes, continue
+                    {checkoutBusy
+                      ? "Generating bill..."
+                      : "Confirm and Generate Bill"}
                   </button>
+
                   <button
                     type="button"
                     onClick={() => setCheckoutStep("cart")}
-                    className="min-h-12 rounded-full border border-[#B6A58A] bg-white px-6 py-3 font-semibold text-[#173B2F] transition hover:bg-[#F7F5EE]"
+                    disabled={checkoutBusy}
+                    className="min-h-12 rounded-full border border-[#B6A58A] bg-white px-6 py-3 font-semibold text-[#173B2F] transition hover:bg-[#F7F5EE] disabled:opacity-60"
                   >
                     Go back to cart
                   </button>
@@ -305,28 +408,59 @@ export default function CustomerCartPage() {
               </div>
             ) : checkoutStep === "payment" ? (
               <div className="mx-auto max-w-2xl">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPaymentChoice(null);
-                    setCheckoutStep("confirmation");
-                  }}
-                  className="mb-5 text-sm font-semibold text-[#355E3B] hover:text-[#173B2F]"
-                >
-                  ← Back
-                </button>
                 <div className="rounded-2xl bg-[#F7F5EE] p-5 sm:p-8">
                   <p className="text-sm font-semibold uppercase tracking-wider text-[#A68A45]">
+                    Bill generated
+                  </p>
+
+                  <h2 className="mt-2 text-2xl font-bold text-[#173B2F] sm:text-3xl">
+                    Your PocketMart bill
+                  </h2>
+
+                  <p className="mt-2 text-sm leading-6 text-gray-600">
+                    Your bill has been generated. Review the amount and
+                    choose how you would like to pay.
+                  </p>
+
+                  {checkoutBill && (
+                    <div className="mt-5 rounded-xl border border-[#B6A58A]/50 bg-white p-5">
+                      <p className="text-sm text-gray-500">
+                        Bill Number: #{checkoutBill.bill_number}
+                      </p>
+
+                      <div className="mt-3 flex justify-between text-sm text-gray-600">
+                        <span>Subtotal</span>
+                        <span>
+                          {formatPrice(checkoutBill.subtotal)}
+                        </span>
+                      </div>
+
+                      <div className="mt-2 flex justify-between text-sm text-gray-600">
+                        <span>GST</span>
+                        <span>
+                          {formatPrice(checkoutBill.gst_total)}
+                        </span>
+                      </div>
+
+                      <div className="mt-4 flex justify-between border-t border-[#B6A58A]/40 pt-4">
+                        <span className="font-bold text-[#173B2F]">
+                          Total to Pay
+                        </span>
+
+                        <span className="text-xl font-bold text-[#355E3B]">
+                          {formatPrice(checkoutBill.total_amount)}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  <p className="mt-7 text-sm font-semibold uppercase tracking-wider text-[#A68A45]">
                     Payment options
                   </p>
-                  <h2 className="mt-2 text-2xl font-bold text-[#173B2F] sm:text-3xl">
+
+                  <h3 className="mt-2 text-xl font-bold text-[#173B2F]">
                     How would you like to pay?
-                  </h2>
-                  <p className="mt-2 text-sm leading-6 text-gray-600">
-                    Choose your preferred payment method. Checkout is not
-                    available yet, so your choice will not be saved or
-                    submitted.
-                  </p>
+                  </h3>
 
                   <div className="mt-6 grid gap-4 sm:grid-cols-2">
                     <button
@@ -342,11 +476,12 @@ export default function CustomerCartPage() {
                       <span className="block font-bold text-[#173B2F]">
                         Pay Online
                       </span>
+
                       <span className="mt-2 block text-sm leading-6 text-gray-600">
-                        Choose to pay online. No payment is taken or marked as
-                        paid here.
+                        Pay using supported online payment methods.
                       </span>
                     </button>
+
                     <button
                       type="button"
                       aria-pressed={paymentChoice === "collection"}
@@ -360,9 +495,9 @@ export default function CustomerCartPage() {
                       <span className="block font-bold text-[#173B2F]">
                         Pay at Collection Counter
                       </span>
+
                       <span className="mt-2 block text-sm leading-6 text-gray-600">
-                        Choose to pay when you collect. No pending payment is
-                        recorded here.
+                        Pay at the counter when collecting your products.
                       </span>
                     </button>
                   </div>
@@ -373,28 +508,17 @@ export default function CustomerCartPage() {
                       className="mt-5 rounded-xl border border-[#B6A58A]/60 bg-white p-4 text-sm leading-6 text-[#173B2F]"
                     >
                       {paymentChoice === "online"
-                        ? "Online payment is not set up yet. No payment has been processed and this choice has not been saved."
-                        : "Counter payment is not set up yet. No pending payment has been recorded and this choice has not been saved."}{" "}
-                      Your cart and shopping session are unchanged.
+                        ? "Razorpay online payment will be connected in the next integration step."
+                        : "Counter payment recording will be connected in the next integration step."}
                     </p>
                   )}
 
                   <div className="mt-6 rounded-xl border border-[#A68A45]/30 bg-white/70 p-4 text-sm leading-6 text-gray-600">
-                    Checkout cannot be completed yet. Payment verification and
-                    recording a payment choice require a confirmed database
-                    workflow. Your cart remains available to edit.
+                    Your bill is generated and awaiting payment.
+                    Payment processing will be connected next.
+                    Your products cannot be handed over until payment
+                    is confirmed.
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPaymentChoice(null);
-                      setCheckoutStep("cart");
-                    }}
-                    className="mt-6 min-h-12 w-full rounded-full border border-[#B6A58A] bg-white px-6 py-3 font-semibold text-[#173B2F] transition hover:bg-[#F7F5EE]"
-                  >
-                    Return to My Cart
-                  </button>
                 </div>
               </div>
             ) : !sessionId ? (
@@ -402,9 +526,12 @@ export default function CustomerCartPage() {
                 <h2 className="text-xl font-bold text-[#173B2F]">
                   No active shopping session
                 </h2>
+
                 <p className="mt-2 text-sm text-gray-600">
-                  Start shopping from your dashboard to add products to your cart.
+                  Start shopping from your dashboard to add products
+                  to your cart.
                 </p>
+
                 <Link
                   href="/customer/dashboard"
                   className="mt-5 inline-flex rounded-full bg-[#355E3B] px-6 py-3 font-semibold text-white transition hover:bg-[#173B2F]"
@@ -421,12 +548,15 @@ export default function CustomerCartPage() {
                 <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#A68A45]/10 text-2xl">
                   🛒
                 </div>
+
                 <h2 className="mt-4 text-xl font-bold text-[#173B2F]">
                   Your cart is empty
                 </h2>
+
                 <p className="mt-2 text-sm text-gray-600">
                   Scan a product to add it to your shopping list.
                 </p>
+
                 <Link
                   href="/customer/scan"
                   className="mt-5 inline-flex rounded-full bg-[#355E3B] px-6 py-3 font-semibold text-white transition hover:bg-[#173B2F]"
@@ -440,6 +570,7 @@ export default function CustomerCartPage() {
                   <h2 className="text-lg font-bold text-[#173B2F]">
                     Active products
                   </h2>
+
                   <span className="rounded-full bg-[#F7F5EE] px-3 py-1.5 text-sm font-semibold text-[#355E3B]">
                     {itemCount} {itemCount === 1 ? "item" : "items"}
                   </span>
@@ -473,12 +604,14 @@ export default function CustomerCartPage() {
                         <h3 className="font-bold text-[#173B2F]">
                           {product?.name ?? "Product details unavailable"}
                         </h3>
+
                         {product ? (
                           <>
                             <p className="mt-1 text-sm text-gray-600">
                               {formatPrice(unitPrice)}{" "}
                               {product.unit ? `/ ${product.unit}` : "each"}
                             </p>
+
                             <p className="mt-2 font-semibold text-[#355E3B]">
                               Subtotal:{" "}
                               {formatPrice(unitPrice * item.quantity)}
@@ -502,9 +635,11 @@ export default function CustomerCartPage() {
                           >
                             −
                           </button>
+
                           <span className="min-w-6 text-center font-semibold text-[#173B2F]">
                             {item.quantity}
                           </span>
+
                           <button
                             type="button"
                             onClick={() => void changeQuantity(item, 1)}
@@ -515,6 +650,7 @@ export default function CustomerCartPage() {
                             +
                           </button>
                         </div>
+
                         <button
                           type="button"
                           onClick={() => void removeItem(item.id)}
@@ -537,16 +673,18 @@ export default function CustomerCartPage() {
                     <span className="text-lg font-semibold text-[#173B2F]">
                       Total amount
                     </span>
+
                     <span className="text-2xl font-bold text-[#355E3B]">
                       {hasUnavailableProducts
                         ? "Unavailable"
                         : formatPrice(cartTotal)}
                     </span>
                   </div>
+
                   {hasUnavailableProducts && (
                     <p className="mt-2 text-right text-sm text-red-700">
-                      Some product details could not be loaded, so the total
-                      may be incomplete.
+                      Some product details could not be loaded, so
+                      the total may be incomplete.
                     </p>
                   )}
                 </div>
@@ -566,16 +704,17 @@ export default function CustomerCartPage() {
                   >
                     Checkout
                   </button>
+
                   <p className="mt-3 text-center text-sm text-gray-600">
-                    Review checkout options. Your cart stays saved until
-                    checkout can be safely completed.
+                    Review your products before generating your bill.
                   </p>
+
                   <p className="mt-2 text-center text-sm">
                     <Link
                       href="/customer/scan"
                       className="font-semibold text-[#355E3B] underline hover:text-[#173B2F]"
                     >
-                      Continue scanning or request collection
+                      Continue scanning
                     </Link>
                   </p>
                 </div>
