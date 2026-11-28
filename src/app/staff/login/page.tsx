@@ -108,7 +108,13 @@ export default function StaffLoginPage() {
         return;
       }
 
-      if (profile.role !== "staff" && profile.role !== "admin") {
+      if (profile.role === "admin") {
+        router.replace("/admin/login");
+        router.refresh();
+        return;
+      }
+
+      if (profile.role !== "staff") {
         await supabase.auth.signOut();
         setErrorMessage(
           "This account is not authorised for staff access. Please use the customer login."

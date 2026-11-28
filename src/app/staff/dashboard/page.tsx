@@ -129,6 +129,16 @@ export default function StaffDashboard() {
       return;
     }
 
+    if (profile.role === "admin") {
+      const { data: assurance, error: assuranceError } =
+        await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+
+      if (assuranceError || assurance?.currentLevel !== "aal2") {
+        router.replace("/admin/login");
+        return;
+      }
+    }
+
     setStaffName(profile.full_name || "Staff");
     setStaffRole(profile.role === "admin" ? "admin" : "staff");
 
@@ -207,7 +217,7 @@ export default function StaffDashboard() {
     }
 
     if (showLoading) setLoading(false);
-  }, [supabase]);
+  }, [router, supabase]);
 
   const addNotification = useCallback((
     taskId: string,
