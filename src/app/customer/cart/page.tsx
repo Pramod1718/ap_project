@@ -33,6 +33,54 @@ type CheckoutBill = {
   bill_status: string;
 };
 
+type RazorpaySuccessResponse = {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+};
+
+type RazorpayOptions = {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  order_id: string;
+  handler: (response: RazorpaySuccessResponse) => void | Promise<void>;
+  modal?: {
+    ondismiss?: () => void;
+  };
+};
+
+type RazorpayInstance = {
+  open: () => void;
+  on: (
+    event: "payment.failed",
+    handler: (response: { error?: { description?: string } }) => void
+  ) => void;
+};
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: RazorpayOptions) => RazorpayInstance;
+  }
+}
+
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = () => resolve(Boolean(window.Razorpay));
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 function formatPrice(amount: number) {
   return `₹${amount.toFixed(2)}`;
 }
@@ -56,6 +104,9 @@ export default function CustomerCartPage() {
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [checkoutBill, setCheckoutBill] =
     useState<CheckoutBill | null>(null);
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const [paymentMessage, setPaymentMessage] = useState("");
+  const [verificationPending, setVerificationPending] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -363,6 +414,116 @@ export default function CustomerCartPage() {
     }
   }
 
+  async function startOnlinePayment() {
+    if (!checkoutBill || paymentBusy) return;
+
+    setPaymentBusy(true);
+    setPaymentMessage("");
+    setErrorMessage("");
+
+    try {
+      // Load Razorpay Checkout.js.
+      const scriptLoaded = await loadRazorpayScript();
+
+      if (!scriptLoaded || !window.Razorpay) {
+        throw new Error("Could not load the payment window. Please try again.");
+      }
+
+      // Ask our server to create or reuse an order for this bill.
+      const orderResponse = await fetch("/api/payments/razorpay/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ billId: checkoutBill.bill_id }),
+      });
+
+      const orderData = await orderResponse.json();
+
+      if (!orderResponse.ok) {
+        throw new Error(orderData.error || "Could not start online payment.");
+      }
+
+      // Open Razorpay Checkout.
+      const RazorpayCheckout = window.Razorpay;
+
+      if (!RazorpayCheckout) {
+        throw new Error("Razorpay Checkout is unavailable. Please try again.");
+      }
+
+      const razorpay = new RazorpayCheckout({
+        key: orderData.keyId,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        name: "PocketMart",
+        description: `Bill #${checkoutBill.bill_number}`,
+        order_id: orderData.orderId,
+        handler: async (response) => {
+          try {
+            const verifyResponse = await fetch(
+              "/api/payments/razorpay/verify",
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  billId: checkoutBill.bill_id,
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_signature: response.razorpay_signature,
+                }),
+              }
+            );
+
+            const verifyData = await verifyResponse.json();
+
+            if (!verifyResponse.ok || !verifyData.success) {
+              throw new Error(
+                verifyData.error ||
+                  "Payment confirmation is pending. Please do not pay again."
+              );
+            }
+
+            setPaymentMessage(
+              "Payment verified successfully. Your bill is now marked as paid."
+            );
+            router.replace("/customer/dashboard");
+          } catch (error) {
+            console.error("Payment verification error:", error);
+            setVerificationPending(true);
+            setPaymentMessage(
+              error instanceof Error
+                ? error.message
+                : "Payment confirmation is pending. Please do not pay again."
+            );
+          } finally {
+            setPaymentBusy(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setPaymentBusy(false);
+          },
+        },
+      });
+
+      razorpay.on("payment.failed", (response) => {
+        setPaymentMessage(
+          response.error?.description ||
+            "Payment was not completed. You can try again."
+        );
+        setPaymentBusy(false);
+      });
+
+      razorpay.open();
+    } catch (error) {
+      console.error("Online payment start error:", error);
+      setPaymentMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not start online payment. Please try again."
+      );
+      setPaymentBusy(false);
+    }
+  }
+
   const activeItems = cart.filter(
     (item) => item.status === "active"
   );
@@ -618,22 +779,50 @@ export default function CustomerCartPage() {
                     </button>
                   </div>
 
-                  {paymentChoice && (
+                  {paymentChoice === "online" && (
+                    <div className="mt-5 space-y-3">
+                      <p className="rounded-xl border border-[#B6A58A]/60 bg-white p-4 text-sm leading-6 text-[#173B2F]">
+                        Pay securely using the payment methods available
+                        through Razorpay.
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={() => void startOnlinePayment()}
+                        disabled={paymentBusy || verificationPending || !checkoutBill}
+                        className="w-full rounded-full bg-[#355E3B] px-6 py-4 font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {verificationPending
+                          ? "Payment Confirmation Pending"
+                          : paymentBusy
+                            ? "Opening payment..."
+                            : `Pay ${checkoutBill ? formatPrice(checkoutBill.total_amount) : ""}`}
+                      </button>
+                    </div>
+                  )}
+
+                  {paymentChoice === "collection" && (
                     <p
                       role="status"
                       className="mt-5 rounded-xl border border-[#B6A58A]/60 bg-white p-4 text-sm leading-6 text-[#173B2F]"
                     >
-                      {paymentChoice === "online"
-                        ? "Razorpay online payment will be connected in the next integration step."
-                        : "Counter payment recording will be connected in the next integration step."}
+                      Payment-at-counter recording is not connected yet.
+                    </p>
+                  )}
+
+                  {paymentMessage && (
+                    <p
+                      role="status"
+                      className="mt-4 rounded-xl border border-[#B6A58A]/60 bg-white p-4 text-sm leading-6 text-[#173B2F]"
+                    >
+                      {paymentMessage}
                     </p>
                   )}
 
                   <div className="mt-6 rounded-xl border border-[#A68A45]/30 bg-white/70 p-4 text-sm leading-6 text-gray-600">
-                    Your bill is generated and awaiting payment.
-                    Payment processing will be connected next.
-                    Your products cannot be handed over until payment
-                    is confirmed.
+                    Your bill remains pending until the server verifies
+                    successful payment. Your products cannot be handed
+                    over until payment is confirmed.
                   </div>
                 </div>
               </div>
