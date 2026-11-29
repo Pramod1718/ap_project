@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 type CartItem = {
   id: string;
   quantity: number;
+  status: string;
   products: {
     id: string;
     name: string;
@@ -16,6 +17,7 @@ type CartItem = {
     image_url: string | null;
     unit: string | null;
   } | null;
+  stock_quantity: number;
 };
 
 type CheckoutStep = "cart" | "confirmation" | "payment";
@@ -110,6 +112,7 @@ export default function CustomerCartPage() {
     };
   }, [router]);
 
+  // Load active and submitted cart items with their current inventory.
   const loadCart = useCallback(async () => {
     if (!sessionId) return;
 
@@ -124,6 +127,7 @@ export default function CustomerCartPage() {
         .select(`
           id,
           quantity,
+          status,
           products (
             id,
             name,
@@ -133,12 +137,47 @@ export default function CustomerCartPage() {
           )
         `)
         .eq("shopping_session_id", sessionId)
-        .eq("status", "active")
+        .in("status", ["active", "submitted"])
         .order("created_at", { ascending: false });
 
       if (error) throw error;
 
-      setCart((data || []) as unknown as CartItem[]);
+      const items = data || [];
+
+      const productIds = items
+        .map((item: any) => item.products?.id)
+        .filter(Boolean);
+
+      let inventory: {
+        product_id: string;
+        stock_quantity: number;
+      }[] = [];
+
+      if (productIds.length > 0) {
+        const { data: inventoryData, error: inventoryError } =
+          await supabase
+            .from("inventory")
+            .select("product_id, stock_quantity")
+            .in("product_id", productIds);
+
+        if (inventoryError) throw inventoryError;
+
+        inventory = inventoryData || [];
+      }
+
+      const stockMap = new Map(
+        inventory.map((record) => [
+          record.product_id,
+          record.stock_quantity,
+        ])
+      );
+
+      setCart(
+        items.map((item: any) => ({
+          ...item,
+          stock_quantity: stockMap.get(item.products?.id) ?? 0,
+        })) as CartItem[]
+      );
     } catch (error) {
       console.error("Cart loading error:", error);
 
@@ -160,8 +199,9 @@ export default function CustomerCartPage() {
     if (sessionId) void loadCart();
   }, [sessionId, loadCart]);
 
+  // Change quantity only for products that have not been requested.
   async function changeQuantity(item: CartItem, change: number) {
-    if (!sessionId || cartBusy) return;
+    if (!sessionId || cartBusy || item.status !== "active") return;
 
     setCartBusy(true);
     setErrorMessage("");
@@ -169,6 +209,34 @@ export default function CustomerCartPage() {
     try {
       const supabase = createClient();
       const newQuantity = item.quantity + change;
+
+      if (change > 0) {
+        if (!item.products?.id) {
+          throw new Error("Product details are unavailable.");
+        }
+
+        const { data: inventory, error: inventoryError } =
+          await supabase
+            .from("inventory")
+            .select("stock_quantity")
+            .eq("product_id", item.products.id)
+            .maybeSingle();
+
+        if (inventoryError) throw inventoryError;
+
+        const availableStock = Number(
+          inventory?.stock_quantity ?? 0
+        );
+
+        if (newQuantity > availableStock) {
+          setErrorMessage(
+            availableStock === 0
+              ? `${item.products.name} is currently out of stock.`
+              : `Only ${availableStock} units of ${item.products.name} are available.`
+          );
+          return;
+        }
+      }
 
       const { error } =
         newQuantity <= 0
@@ -193,7 +261,12 @@ export default function CustomerCartPage() {
       await loadCart();
     } catch (error) {
       console.error("Cart quantity update error:", error);
-      setErrorMessage("Could not update the quantity. Please try again.");
+
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not update the quantity. Please try again."
+      );
     } finally {
       setCartBusy(false);
     }
@@ -227,7 +300,13 @@ export default function CustomerCartPage() {
   }
 
   async function submitCheckout() {
-    if (checkoutBusy || !sessionId || cart.length === 0) return;
+    if (
+      checkoutBusy ||
+      !sessionId ||
+      submittedItems.length === 0
+    ) {
+      return;
+    }
 
     setCheckoutBusy(true);
     setErrorMessage("");
@@ -265,7 +344,6 @@ export default function CustomerCartPage() {
         bill_status: result.bill_status,
       });
 
-      setCart([]);
       setPaymentChoice(null);
       setCheckoutStep("payment");
     } catch (error) {
@@ -285,11 +363,22 @@ export default function CustomerCartPage() {
     }
   }
 
-  const hasUnavailableProducts = cart.some((item) => !item.products);
+  const activeItems = cart.filter(
+    (item) => item.status === "active"
+  );
 
-  const cartTotal = cart.reduce(
+  const submittedItems = cart.filter(
+    (item) => item.status === "submitted"
+  );
+
+  const hasUnavailableRequestedProducts = submittedItems.some(
+    (item) => !item.products
+  );
+
+  const requestedTotal = submittedItems.reduce(
     (total, item) =>
-      total + Number(item.products?.price ?? 0) * item.quantity,
+      total +
+      Number(item.products?.price ?? 0) * item.quantity,
     0
   );
 
@@ -380,15 +469,42 @@ export default function CustomerCartPage() {
                 </h2>
 
                 <p className="mt-3 text-sm leading-6 text-gray-600">
-                  Confirm to submit your cart and generate your GST bill.
-                  You can also go back to continue editing your cart.
+                  Confirm to generate your bill for the products
+                  you have requested for collection. Products still
+                  in your cart will not be included.
                 </p>
+
+                <div className="mt-5 rounded-xl border border-[#B6A58A]/50 bg-white p-4 text-left">
+                  <div className="flex justify-between gap-3 text-sm">
+                    <span className="text-gray-600">
+                      Requested products
+                    </span>
+                    <span className="font-semibold text-[#173B2F]">
+                      {submittedItems.length}
+                    </span>
+                  </div>
+
+                  <div className="mt-2 flex justify-between gap-3 text-sm">
+                    <span className="text-gray-600">
+                      Estimated total
+                    </span>
+                    <span className="font-bold text-[#355E3B]">
+                      {hasUnavailableRequestedProducts
+                        ? "Unavailable"
+                        : formatPrice(requestedTotal)}
+                    </span>
+                  </div>
+                </div>
 
                 <div className="mt-7 grid gap-3 sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={() => void submitCheckout()}
-                    disabled={checkoutBusy}
+                    disabled={
+                      checkoutBusy ||
+                      submittedItems.length === 0 ||
+                      hasUnavailableRequestedProducts
+                    }
                     className="min-h-12 rounded-full bg-[#355E3B] px-6 py-3 font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {checkoutBusy
@@ -541,7 +657,7 @@ export default function CustomerCartPage() {
               </div>
             ) : cartLoading && cart.length === 0 ? (
               <p className="rounded-2xl bg-[#F7F5EE] p-8 text-center text-[#6B756D]">
-                Loading your active products...
+                Loading your cart...
               </p>
             ) : cart.length === 0 ? (
               <div className="rounded-2xl bg-[#F7F5EE] p-6 text-center sm:p-10">
@@ -566,9 +682,9 @@ export default function CustomerCartPage() {
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 className="text-lg font-bold text-[#173B2F]">
-                    Active products
+                    My Products
                   </h2>
 
                   <span className="rounded-full bg-[#F7F5EE] px-3 py-1.5 text-sm font-semibold text-[#355E3B]">
@@ -576,9 +692,19 @@ export default function CustomerCartPage() {
                   </span>
                 </div>
 
+                {submittedItems.length > 0 && (
+                  <div className="rounded-xl border border-[#A68A45]/30 bg-[#F7F5EE] p-4 text-sm text-[#173B2F]">
+                    {submittedItems.length} product{" "}
+                    {submittedItems.length === 1 ? "has" : "have"} been
+                    requested for collection. Only these products
+                    will be included in checkout.
+                  </div>
+                )}
+
                 {cart.map((item) => {
                   const product = item.products;
                   const unitPrice = Number(product?.price ?? 0);
+                  const isSubmitted = item.status === "submitted";
 
                   return (
                     <article
@@ -601,9 +727,23 @@ export default function CustomerCartPage() {
                       )}
 
                       <div className="min-w-0">
-                        <h3 className="font-bold text-[#173B2F]">
-                          {product?.name ?? "Product details unavailable"}
-                        </h3>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-bold text-[#173B2F]">
+                            {product?.name ?? "Product details unavailable"}
+                          </h3>
+
+                          {isSubmitted && (
+                            <span className="rounded-full bg-[#A68A45]/15 px-3 py-1 text-xs font-semibold text-[#765D27]">
+                              Requested for Collection
+                            </span>
+                          )}
+
+                          {!isSubmitted && (
+                            <span className="rounded-full bg-[#355E3B]/10 px-3 py-1 text-xs font-semibold text-[#355E3B]">
+                              In Cart
+                            </span>
+                          )}
+                        </div>
 
                         {product ? (
                           <>
@@ -616,6 +756,18 @@ export default function CustomerCartPage() {
                               Subtotal:{" "}
                               {formatPrice(unitPrice * item.quantity)}
                             </p>
+
+                            <p className="mt-1 text-xs text-gray-500">
+                              Available stock: {item.stock_quantity}
+                            </p>
+
+                            {!isSubmitted &&
+                              item.quantity > item.stock_quantity && (
+                                <p className="mt-1 text-sm font-medium text-red-700">
+                                  Your cart quantity exceeds current stock.
+                                  Please reduce it.
+                                </p>
+                              )}
                           </>
                         ) : (
                           <p className="mt-1 text-sm text-red-700">
@@ -625,40 +777,57 @@ export default function CustomerCartPage() {
                       </div>
 
                       <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
-                        <div className="flex items-center gap-3">
-                          <button
-                            type="button"
-                            onClick={() => void changeQuantity(item, -1)}
-                            disabled={cartBusy}
-                            aria-label={`Decrease quantity of ${product?.name ?? "product"}`}
-                            className="h-10 w-10 rounded-full border border-[#B6A58A] text-lg font-bold text-[#173B2F] transition hover:bg-[#F7F5EE] disabled:opacity-50"
-                          >
-                            −
-                          </button>
+                        {isSubmitted ? (
+                          <div className="text-sm font-semibold text-[#765D27]">
+                            Quantity: {item.quantity}
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex items-center gap-3">
+                              <button
+                                type="button"
+                                onClick={() => void changeQuantity(item, -1)}
+                                disabled={cartBusy}
+                                aria-label={`Decrease quantity of ${product?.name ?? "product"}`}
+                                className="h-10 w-10 rounded-full border border-[#B6A58A] text-lg font-bold text-[#173B2F] transition hover:bg-[#F7F5EE] disabled:opacity-50"
+                              >
+                                −
+                              </button>
 
-                          <span className="min-w-6 text-center font-semibold text-[#173B2F]">
-                            {item.quantity}
-                          </span>
+                              <span className="min-w-6 text-center font-semibold text-[#173B2F]">
+                                {item.quantity}
+                              </span>
 
-                          <button
-                            type="button"
-                            onClick={() => void changeQuantity(item, 1)}
-                            disabled={cartBusy}
-                            aria-label={`Increase quantity of ${product?.name ?? "product"}`}
-                            className="h-10 w-10 rounded-full bg-[#355E3B] text-lg font-bold text-white transition hover:bg-[#173B2F] disabled:opacity-50"
-                          >
-                            +
-                          </button>
-                        </div>
+                              <button
+                                type="button"
+                                onClick={() => void changeQuantity(item, 1)}
+                                disabled={
+                                  cartBusy ||
+                                  !product ||
+                                  item.quantity >= item.stock_quantity
+                                }
+                                aria-label={`Increase quantity of ${product?.name ?? "product"}`}
+                                title={
+                                  item.quantity >= item.stock_quantity
+                                    ? "Maximum available stock reached"
+                                    : "Increase quantity"
+                                }
+                                className="h-10 w-10 rounded-full bg-[#355E3B] text-lg font-bold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-40"
+                              >
+                                +
+                              </button>
+                            </div>
 
-                        <button
-                          type="button"
-                          onClick={() => void removeItem(item.id)}
-                          disabled={cartBusy}
-                          className="text-sm font-semibold text-red-600 hover:text-red-800 disabled:opacity-50"
-                        >
-                          Remove
-                        </button>
+                            <button
+                              type="button"
+                              onClick={() => void removeItem(item.id)}
+                              disabled={cartBusy}
+                              className="text-sm font-semibold text-red-600 hover:text-red-800 disabled:opacity-50"
+                            >
+                              Remove
+                            </button>
+                          </>
+                        )}
                       </div>
                     </article>
                   );
@@ -671,20 +840,33 @@ export default function CustomerCartPage() {
                 <div className="mt-6 border-t border-[#B6A58A]/50 pt-5">
                   <div className="flex items-center justify-between gap-4">
                     <span className="text-lg font-semibold text-[#173B2F]">
-                      Total amount
+                      Estimated requested products total
                     </span>
 
                     <span className="text-2xl font-bold text-[#355E3B]">
-                      {hasUnavailableProducts
+                      {hasUnavailableRequestedProducts
                         ? "Unavailable"
-                        : formatPrice(cartTotal)}
+                        : formatPrice(requestedTotal)}
                     </span>
                   </div>
 
-                  {hasUnavailableProducts && (
-                    <p className="mt-2 text-right text-sm text-red-700">
-                      Some product details could not be loaded, so
-                      the total may be incomplete.
+                  <p className="mt-2 text-sm text-gray-600">
+                    Only products marked "Requested for Collection"
+                    are included in this checkout estimate.
+                  </p>
+
+                  {activeItems.length > 0 && (
+                    <p className="mt-2 text-sm text-[#765D27]">
+                      {activeItems.length} product
+                      {activeItems.length === 1 ? " is" : "s are"} still
+                      in your cart and will not be included until requested.
+                    </p>
+                  )}
+
+                  {hasUnavailableRequestedProducts && (
+                    <p className="mt-2 text-sm text-red-700">
+                      Some requested product details could not be loaded.
+                      Please refresh your cart.
                     </p>
                   )}
                 </div>
@@ -695,18 +877,22 @@ export default function CustomerCartPage() {
                     onClick={() => setCheckoutStep("confirmation")}
                     disabled={
                       !sessionId ||
-                      cart.length === 0 ||
-                      hasUnavailableProducts ||
+                      submittedItems.length === 0 ||
+                      hasUnavailableRequestedProducts ||
                       cartBusy ||
                       cartLoading
                     }
                     className="w-full rounded-full bg-[#A68A45] px-6 py-4 font-semibold text-white transition hover:bg-[#8F7539] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    Checkout
+                    {submittedItems.length === 0
+                      ? "Request a Product First"
+                      : "Checkout"}
                   </button>
 
                   <p className="mt-3 text-center text-sm text-gray-600">
-                    Review your products before generating your bill.
+                    {submittedItems.length === 0
+                      ? "Request collection for at least one product before checkout."
+                      : "Only your requested products will be included in the bill."}
                   </p>
 
                   <p className="mt-2 text-center text-sm">

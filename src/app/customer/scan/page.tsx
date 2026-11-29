@@ -19,11 +19,13 @@ type Product = {
   image_url: string | null;
   unit: string | null;
   price: number;
+  stock_quantity: number;
 };
 
 type CartItem = {
   id: string;
   quantity: number;
+  status: "active" | "submitted";
   products: {
     id: string;
     name: string;
@@ -38,8 +40,7 @@ export default function ScanPage() {
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const processingRef = useRef(false);
-  const requestCollectionInFlightRef = useRef(false);
-  const collectionSubmissionLockedRef = useRef(false);
+  const requestingItemRef = useRef<string | null>(null);
 
   const [accessReady, setAccessReady] = useState(false);
   const [sessionId, setSessionId] = useState("");
@@ -52,8 +53,8 @@ export default function ScanPage() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartLoading, setCartLoading] = useState(false);
   const [cartBusy, setCartBusy] = useState(false);
+  const [requestingItemId, setRequestingItemId] = useState("");
 
-  // Check login and active shopping session.
   useEffect(() => {
     let cancelled = false;
 
@@ -91,14 +92,13 @@ export default function ScanPage() {
       setAccessReady(true);
     }
 
-    checkAccess();
+    void checkAccess();
 
     return () => {
       cancelled = true;
     };
   }, [router]);
 
-  // Load the current shopping session's cart.
   const loadCart = useCallback(async () => {
     if (!sessionId) {
       return {
@@ -118,6 +118,7 @@ export default function ScanPage() {
         .select(`
           id,
           quantity,
+          status,
           products (
             id,
             name,
@@ -127,39 +128,50 @@ export default function ScanPage() {
           )
         `)
         .eq("shopping_session_id", sessionId)
-        .eq("status", "active")
+        .in("status", ["active", "submitted"])
         .order("created_at", { ascending: false });
 
       if (error) {
         console.error("Cart loading error:", error);
-        const message =
-          typeof error === "object" &&
-          error !== null &&
-          "message" in error &&
+
+        const errorMessage =
           typeof error.message === "string"
             ? error.message
             : "Could not load your cart.";
-        setMessage(message);
-        return { success: false, items: [] as CartItem[], message };
+
+        setMessage(errorMessage);
+
+        return {
+          success: false,
+          items: [] as CartItem[],
+          message: errorMessage,
+        };
       }
 
       const items = (data || []) as unknown as CartItem[];
-      if (items.length === 0) {
-        collectionSubmissionLockedRef.current = false;
-      }
+
       setCart(items);
-      return { success: true, items, message: "" };
+
+      return {
+        success: true,
+        items,
+        message: "",
+      };
     } catch (error) {
       console.error("Unexpected cart loading error:", error);
-      const message =
-        typeof error === "object" &&
-        error !== null &&
-        "message" in error &&
-        typeof error.message === "string"
+
+      const errorMessage =
+        error instanceof Error
           ? error.message
           : "Something went wrong while loading your cart.";
-      setMessage(message);
-      return { success: false, items: [] as CartItem[], message };
+
+      setMessage(errorMessage);
+
+      return {
+        success: false,
+        items: [] as CartItem[],
+        message: errorMessage,
+      };
     } finally {
       setCartLoading(false);
     }
@@ -171,7 +183,6 @@ export default function ScanPage() {
     }
   }, [accessReady, sessionId, loadCart]);
 
-  // Look up a scanned barcode in Supabase.
   const findProduct = useCallback(async (barcode: string) => {
     setLoading(true);
     setMessage("");
@@ -199,10 +210,31 @@ export default function ScanPage() {
         return;
       }
 
+      const { data: inventory, error: inventoryError } = await supabase
+        .from("inventory")
+        .select("stock_quantity")
+        .eq("product_id", data.id)
+        .maybeSingle();
+
+      if (inventoryError || !inventory) {
+        console.error("Inventory lookup error:", inventoryError);
+        setMessage(
+          "Stock information is unavailable for this product. Please contact staff."
+        );
+        return;
+      }
+
+      const stockQuantity = Number(inventory.stock_quantity);
+
       setProduct({
         ...data,
         price: Number(data.price),
+        stock_quantity: stockQuantity,
       } as Product);
+
+      if (stockQuantity <= 0) {
+        setMessage("This product is currently Out of Stock.");
+      }
     } catch (error) {
       console.error("Unexpected product lookup error:", error);
       setMessage("Something went wrong while searching for the product.");
@@ -211,7 +243,6 @@ export default function ScanPage() {
     }
   }, []);
 
-  // Stop the camera scanner.
   const stopScanner = useCallback(async () => {
     const scanner = scannerRef.current;
 
@@ -238,7 +269,6 @@ export default function ScanPage() {
     setScanning(false);
   }, []);
 
-  // Start the phone camera.
   const startScanner = useCallback(async () => {
     if (scannerRef.current || scanning) return;
 
@@ -296,7 +326,6 @@ export default function ScanPage() {
     }
   }, [findProduct, scanning, stopScanner]);
 
-  // Clean up the camera when leaving the page.
   useEffect(() => {
     return () => {
       const scanner = scannerRef.current;
@@ -312,7 +341,6 @@ export default function ScanPage() {
     };
   }, []);
 
-  // Add a product to the cart.
   async function addToCart() {
     if (!product || !sessionId || cartBusy) return;
 
@@ -322,6 +350,30 @@ export default function ScanPage() {
     try {
       const supabase = createClient();
 
+      const { data: inventory, error: inventoryError } = await supabase
+        .from("inventory")
+        .select("stock_quantity")
+        .eq("product_id", product.id)
+        .maybeSingle();
+
+      if (inventoryError || !inventory) {
+        throw new Error(
+          "Could not verify product stock. Please try again."
+        );
+      }
+
+      const availableStock = Number(inventory.stock_quantity);
+
+      if (availableStock <= 0) {
+        setProduct({
+          ...product,
+          stock_quantity: 0,
+        });
+
+        setMessage("This product is Out of Stock.");
+        return;
+      }
+
       const { data: existingItem, error: findError } = await supabase
         .from("shopping_cart_items")
         .select("id, quantity")
@@ -330,18 +382,31 @@ export default function ScanPage() {
         .eq("status", "active")
         .maybeSingle();
 
-      if (findError) {
-        throw findError;
+      if (findError) throw findError;
+
+      const currentQuantity = existingItem?.quantity ?? 0;
+
+      if (currentQuantity + 1 > availableStock) {
+        setProduct({
+          ...product,
+          stock_quantity: availableStock,
+        });
+
+        setMessage(
+          `Only ${availableStock} unit(s) are available in stock.`
+        );
+        return;
       }
 
       if (existingItem) {
         const { error } = await supabase
           .from("shopping_cart_items")
           .update({
-            quantity: existingItem.quantity + 1,
+            quantity: currentQuantity + 1,
             updated_at: new Date().toISOString(),
           })
-          .eq("id", existingItem.id);
+          .eq("id", existingItem.id)
+          .eq("status", "active");
 
         if (error) throw error;
       } else {
@@ -356,23 +421,25 @@ export default function ScanPage() {
         if (error) throw error;
       }
 
-      const refreshResult = await loadCart();
-      if (refreshResult.success && refreshResult.items.length > 0) {
-        collectionSubmissionLockedRef.current = false;
-      }
+      await loadCart();
+
       setMessage(`${product.name} added to your cart successfully!`);
       setProduct(null);
     } catch (error) {
       console.error("Add to cart error:", error);
-      setMessage("Could not add this product to your cart. Please try again.");
+
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not add this product to your cart. Please try again."
+      );
     } finally {
       setCartBusy(false);
     }
   }
 
-  // Change cart quantity.
   async function updateQuantity(item: CartItem, change: number) {
-    if (cartBusy) return;
+    if (cartBusy || item.status !== "active") return;
 
     const newQuantity = item.quantity + change;
 
@@ -412,7 +479,6 @@ export default function ScanPage() {
     }
   }
 
-  // Remove an item from the cart.
   async function removeFromCart(itemId: string) {
     if (cartBusy) return;
 
@@ -439,37 +505,35 @@ export default function ScanPage() {
     }
   }
 
-  // Submit the current customer cart to the original cart and staff.
-  async function requestCollection() {
+  // Request collection for ONE selected product.
+  async function requestCollection(item: CartItem) {
     if (
-      requestCollectionInFlightRef.current ||
-      collectionSubmissionLockedRef.current ||
-      !sessionId ||
-      cart.length === 0 ||
-      cartBusy
+      item.status !== "active" ||
+      cartBusy ||
+      requestingItemRef.current
     ) {
       return;
     }
 
-    requestCollectionInFlightRef.current = true;
+    requestingItemRef.current = item.id;
+    setRequestingItemId(item.id);
+    setCartBusy(true);
+    setMessage("");
 
     try {
       const confirmed = window.confirm(
-        "Send all products in your cart to staff for collection?"
+        `Request collection for ${item.products?.name ?? "this product"}?`
       );
 
-      if (!confirmed) {
-        requestCollectionInFlightRef.current = false;
-        return;
-      }
-
-      setCartBusy(true);
-      setMessage("");
+      if (!confirmed) return;
 
       const supabase = createClient();
 
       const { data, error } = await supabase.rpc(
-        "submit_shopping_cart_for_collection"
+        "request_shopping_cart_item",
+        {
+          p_shopping_cart_item_id: item.id,
+        }
       );
 
       if (error) throw error;
@@ -479,51 +543,26 @@ export default function ScanPage() {
 
       if (typeof data !== "string" || !uuidPattern.test(data)) {
         throw new Error(
-          "The collection request response was invalid. Your cart was not cleared."
+          "The request response was invalid. Please refresh your cart before trying again."
         );
       }
 
-      collectionSubmissionLockedRef.current = true;
+      await loadCart();
 
-      const refreshResult = await loadCart();
-
-      if (!refreshResult.success) {
-        setCart([]);
-        setProduct(null);
-        setMessage(
-          "Your collection request was submitted successfully, but the cart could not be refreshed. Please refresh the page to verify the cart is empty."
-        );
-        return;
-      }
-
-      if (refreshResult.items.length > 0) {
-        setMessage(
-          "The collection request was sent, but active cart items remain. Please refresh or try again."
-        );
-        return;
-      }
-
-      setCart([]);
-      setProduct(null);
       setMessage(
-        "Your collection request has been sent to staff successfully. You can continue scanning new products."
+        `${item.products?.name ?? "Product"} has been requested successfully. Staff will collect this product.`
       );
-
-      console.log("Original cart created:", data);
     } catch (error) {
-      console.error("Request collection error:", error);
-      const errorMessage =
-        typeof error === "object" &&
-        error !== null &&
-        "message" in error &&
-        typeof error.message === "string"
+      console.error("Individual collection request error:", error);
+
+      setMessage(
+        error instanceof Error
           ? error.message
-          : error instanceof Error
-            ? error.message
-            : "Could not send your collection request. Please try again.";
-      setMessage(errorMessage);
+          : "Could not request this product. Please try again."
+      );
     } finally {
-      requestCollectionInFlightRef.current = false;
+      requestingItemRef.current = null;
+      setRequestingItemId("");
       setCartBusy(false);
     }
   }
@@ -540,9 +579,16 @@ export default function ScanPage() {
   }
 
   const cartTotal = cart.reduce((total, item) => {
-    return total +
-      Number(item.products?.price ?? 0) * item.quantity;
+    return total + Number(item.products?.price ?? 0) * item.quantity;
   }, 0);
+
+  const activeItemsCount = cart
+    .filter((item) => item.status === "active")
+    .reduce((sum, item) => sum + item.quantity, 0);
+
+  const requestedItemsCount = cart
+    .filter((item) => item.status === "submitted")
+    .reduce((sum, item) => sum + item.quantity, 0);
 
   if (!accessReady) {
     return (
@@ -557,7 +603,6 @@ export default function ScanPage() {
   return (
     <main className="min-h-screen bg-[#F7F5EE] px-4 py-8">
       <div className="mx-auto max-w-2xl">
-
         <button
           onClick={handleBack}
           className="mb-6 text-sm font-semibold text-[#355E3B] hover:text-[#173B2F]"
@@ -566,7 +611,6 @@ export default function ScanPage() {
         </button>
 
         <section className="rounded-3xl border border-[#B6A58A]/40 bg-white p-6 shadow-sm sm:p-8">
-
           <div className="mb-6 text-center">
             <p className="text-sm font-semibold uppercase tracking-wider text-[#A68A45]">
               PocketMart
@@ -622,7 +666,6 @@ export default function ScanPage() {
 
           {product && (
             <div className="mt-7 rounded-2xl border border-[#B6A58A]/50 bg-[#F7F5EE] p-5">
-
               <p className="mb-4 text-sm font-semibold uppercase tracking-wider text-[#A68A45]">
                 Product Found
               </p>
@@ -665,12 +708,28 @@ export default function ScanPage() {
                 ₹{product.price.toFixed(2)}
               </p>
 
+              <div className="mt-3">
+                {product.stock_quantity > 0 ? (
+                  <p className="text-sm font-semibold text-[#355E3B]">
+                    In Stock: {product.stock_quantity} units
+                  </p>
+                ) : (
+                  <p className="text-sm font-bold text-red-600">
+                    Out of Stock
+                  </p>
+                )}
+              </div>
+
               <button
                 onClick={() => void addToCart()}
-                disabled={cartBusy}
-                className="mt-5 w-full rounded-full bg-[#355E3B] px-6 py-4 font-semibold text-white transition hover:bg-[#173B2F] disabled:opacity-50"
+                disabled={cartBusy || product.stock_quantity <= 0}
+                className="mt-5 w-full rounded-full bg-[#355E3B] px-6 py-4 font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:bg-gray-400 disabled:opacity-70"
               >
-                {cartBusy ? "Adding..." : "Add to Cart"}
+                {cartBusy
+                  ? "Adding..."
+                  : product.stock_quantity <= 0
+                    ? "Out of Stock"
+                    : "Add to Cart"}
               </button>
 
               <button
@@ -685,15 +744,15 @@ export default function ScanPage() {
 
         {/* Shopping Cart */}
         <section className="mt-7 rounded-3xl border border-[#B6A58A]/40 bg-white p-6 shadow-sm sm:p-8">
-
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-2xl font-bold text-[#173B2F]">
               Your Cart
             </h2>
 
             <span className="rounded-full bg-[#F7F5EE] px-4 py-2 text-sm font-semibold text-[#355E3B]">
-              {cart.reduce((sum, item) => sum + item.quantity, 0)} items
+              {activeItemsCount + requestedItemsCount} items
             </span>
+
             <Link
               href="/customer/cart"
               className="rounded-full border border-[#B6A58A] px-4 py-2 text-sm font-semibold text-[#173B2F] transition hover:bg-[#F7F5EE]"
@@ -714,8 +773,10 @@ export default function ScanPage() {
             <div className="mt-6 space-y-4">
               {cart.map((item) => {
                 const cartProduct = item.products;
-
                 if (!cartProduct) return null;
+
+                const isRequested = item.status === "submitted";
+                const isRequesting = requestingItemId === item.id;
 
                 return (
                   <div
@@ -723,7 +784,6 @@ export default function ScanPage() {
                     className="rounded-2xl border border-[#B6A58A]/40 p-4"
                   >
                     <div className="flex gap-4">
-
                       {cartProduct.image_url && (
                         <img
                           src={cartProduct.image_url}
@@ -746,16 +806,27 @@ export default function ScanPage() {
                             Number(cartProduct.price) * item.quantity
                           ).toFixed(2)}
                         </p>
+
+                        <span
+                          className={`mt-2 inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+                            isRequested
+                              ? "bg-green-100 text-green-800"
+                              : "bg-[#F7F5EE] text-[#355E3B]"
+                          }`}
+                        >
+                          {isRequested
+                            ? "Requested for Collection"
+                            : "In Cart"}
+                        </span>
                       </div>
                     </div>
 
-                    <div className="mt-4 flex items-center justify-between">
-
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
                         <button
                           onClick={() => void updateQuantity(item, -1)}
-                          disabled={cartBusy}
-                          className="h-9 w-9 rounded-full border border-[#B6A58A] font-bold text-[#173B2F] disabled:opacity-50"
+                          disabled={cartBusy || isRequested}
+                          className="h-9 w-9 rounded-full border border-[#B6A58A] font-bold text-[#173B2F] disabled:opacity-40"
                         >
                           −
                         </button>
@@ -766,22 +837,39 @@ export default function ScanPage() {
 
                         <button
                           onClick={() => void updateQuantity(item, 1)}
-                          disabled={cartBusy}
-                          className="h-9 w-9 rounded-full bg-[#355E3B] font-bold text-white disabled:opacity-50"
+                          disabled={cartBusy || isRequested}
+                          className="h-9 w-9 rounded-full bg-[#355E3B] font-bold text-white disabled:opacity-40"
                         >
                           +
                         </button>
                       </div>
 
-                      <button
-                        onClick={() => void removeFromCart(item.id)}
-                        disabled={cartBusy}
-                        className="text-sm font-semibold text-red-600 hover:text-red-800 disabled:opacity-50"
-                      >
-                        Remove
-                      </button>
-
+                      {!isRequested && (
+                        <button
+                          onClick={() => void removeFromCart(item.id)}
+                          disabled={cartBusy}
+                          className="text-sm font-semibold text-red-600 hover:text-red-800 disabled:opacity-50"
+                        >
+                          Remove
+                        </button>
+                      )}
                     </div>
+
+                    {!isRequested ? (
+                      <button
+                        onClick={() => void requestCollection(item)}
+                        disabled={cartBusy || cartLoading}
+                        className="mt-4 w-full rounded-full bg-[#A68A45] px-5 py-3 font-semibold text-white transition hover:bg-[#8F7438] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {isRequesting
+                          ? "Sending Request..."
+                          : "Request Collection"}
+                      </button>
+                    ) : (
+                      <p className="mt-4 text-center text-sm font-medium text-[#355E3B]">
+                        This product has been sent to the collection team.
+                      </p>
+                    )}
                   </div>
                 );
               })}
@@ -798,24 +886,16 @@ export default function ScanPage() {
                 ₹{cartTotal.toFixed(2)}
               </span>
             </div>
+
+            <p className="mt-2 text-xs text-gray-500">
+              This is your cart estimate. Only requested products are eligible for checkout.
+            </p>
           </div>
-
-          {cart.length > 0 && (
-            <button
-              onClick={() => void requestCollection()}
-              disabled={cartBusy || cartLoading}
-              className="mt-6 w-full rounded-full bg-[#A68A45] px-6 py-4 font-semibold text-white transition hover:bg-[#8F7438] disabled:opacity-50"
-            >
-              {cartBusy ? "Sending Request..." : "Request Collection"}
-            </button>
-          )}
-
         </section>
 
         <p className="mt-5 text-center text-sm text-gray-500">
           Scan. Select. Collect.
         </p>
-
       </div>
     </main>
   );
