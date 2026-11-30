@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "ScanKart | Create Account",
+  title: "PocketMart | Create account",
 };
 
 export default function SignupLayout({

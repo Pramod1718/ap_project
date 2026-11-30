@@ -1,10 +1,12 @@
 
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
+import AuthPageShell, {
+  AuthPanelBrand,
+} from "@/components/auth/auth-page-shell";
 
 type MfaResponse = {
   error?: string;
@@ -113,30 +115,6 @@ async function requestMfa(
   }
 
   return responseBody;
-}
-
-function BasketIcon() {
-  return (
-    <svg
-      viewBox="0 0 48 48"
-      fill="none"
-      className="h-9 w-9"
-      aria-hidden="true"
-    >
-      <path
-        d="M9 19h30l-3 22H12L9 19Z"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinejoin="round"
-      />
-      <path
-        d="m17 19 7-12m7 12L24 7M17 26v9m7-9v9m7-9v9"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
 }
 
 function EyeIcon({ hidden }: { hidden: boolean }) {
@@ -406,65 +384,32 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F7F5EE] text-[#173B2F]">
-      <header className="flex items-center justify-between border-b border-[#B6A58A]/35 px-5 py-4 sm:px-8 lg:px-14">
-        <Link
-          href="/"
-          aria-label="PocketMart home"
-          className="flex min-h-11 items-center gap-2 text-[#173B2F]"
-        >
-          <BasketIcon />
-          <span className="text-2xl font-bold tracking-tight">
-            PocketMart<span className="text-[#A68A45]">.</span>
-          </span>
-        </Link>
-
-        <span className="hidden text-sm font-medium text-[#59675B] sm:block">
-          Secure administrator access
-        </span>
-
-        <Link
-          href="/"
-          className="rounded-full px-4 py-3 text-sm font-semibold text-[#355E3B] hover:bg-white"
-        >
-          Back to home
-        </Link>
-      </header>
-
-      <div className="mx-auto grid min-h-[calc(100vh-73px)] max-w-7xl items-center gap-10 px-5 py-10 sm:px-8 md:grid-cols-[0.9fr_1.1fr] md:gap-16 md:px-12 lg:px-16">
-        <section className="hidden md:block">
-          <div className="mb-6 inline-flex rounded-full border border-[#B6A58A]/50 bg-[#B6A58A]/15 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-[#6F603F]">
-            PocketMart administration
-          </div>
-
-          <h1 className="max-w-lg text-5xl font-semibold leading-tight tracking-tight text-[#173B2F] lg:text-6xl">
-            Your store,
-            <br />
-            <span className="text-[#A68A45]">thoughtfully managed.</span>
-          </h1>
-
-          <p className="mt-6 max-w-md text-base leading-8 text-[#687368]">
-            Sign in with your administrator account and confirm your identity
-            with your registered authenticator.
-          </p>
-
-          <div className="mt-10 flex items-center gap-3 text-sm font-medium text-[#59675B]">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#A68A45]" />
-            Password and authenticator verification required
-          </div>
-        </section>
-
-        <section
-          className="mx-auto w-full max-w-[500px] rounded-[1.75rem] border border-[#B6A58A]/35 bg-white p-6 shadow-[0_24px_70px_rgba(23,59,47,0.09)] sm:p-9 lg:p-10"
+    <AuthPageShell
+      audience="POCKETMART · ADMIN ACCESS"
+      pageTitle={
+        <>
+          Your store, <span>thoughtfully managed.</span>
+        </>
+      }
+      welcomeTitle={
+        <>
+          Welcome to PocketMart <em>Admin</em>
+        </>
+      }
+      welcomeText="Manage your supermarket operations with complete control and visibility."
+      footerText="Administrator access requires password verification and a verified authenticator."
+    >
+      <section
+        className="pm-auth-formPanel pm-auth-loginPanel"
           aria-labelledby="admin-login-title"
-        >
-          <p className="text-sm font-semibold text-[#6F603F]">
-            Administrator portal
-          </p>
+      >
+        <div className="pm-auth-formContents">
+          <AuthPanelBrand />
+          <p className="pm-auth-formEyebrow">ADMINISTRATOR PORTAL</p>
 
           <h2
             id="admin-login-title"
-            className="mt-2 text-3xl font-semibold tracking-tight text-[#173B2F]"
+            className="pm-auth-formTitle"
           >
             {step === "credentials"
               ? "Secure sign in"
@@ -477,7 +422,7 @@ export default function AdminLoginPage() {
                     : "Confirm authenticator"}
           </h2>
 
-          <p className="mt-2 text-sm leading-6 text-[#687368]">
+          <p className="pm-auth-formDescription">
             {step === "credentials"
               ? "Use your existing PocketMart administrator account."
               : step === "factor"
@@ -491,14 +436,14 @@ export default function AdminLoginPage() {
 
           {step === "credentials" && (
             <form
-              className="mt-8 space-y-5"
+              className="pm-auth-form"
               onSubmit={handlePasswordSubmit}
               noValidate
             >
               <div>
                 <label
                   htmlFor="admin-email"
-                  className="mb-2 block text-sm font-semibold text-[#24352B]"
+                  className="pm-auth-label"
                 >
                   Email address
                 </label>
@@ -517,14 +462,14 @@ export default function AdminLoginPage() {
                     setErrorMessage("");
                   }}
                   placeholder="admin@example.com"
-                  className="min-h-12 w-full rounded-xl border border-[#B6A58A]/70 bg-[#FDFCFA] px-4 text-base text-[#24352B] outline-none transition placeholder:text-[#777D75] focus-visible:ring-2 focus-visible:ring-[#355E3B] focus-visible:ring-offset-2"
+                  className="pm-auth-input"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="admin-password"
-                  className="mb-2 block text-sm font-semibold text-[#24352B]"
+                  className="pm-auth-label"
                 >
                   Password
                 </label>
@@ -542,14 +487,14 @@ export default function AdminLoginPage() {
                       setErrorMessage("");
                     }}
                     placeholder="Enter your password"
-                    className="min-h-12 w-full rounded-xl border border-[#B6A58A]/70 bg-[#FDFCFA] py-3 pl-4 pr-14 text-base text-[#24352B] outline-none transition placeholder:text-[#777D75] focus-visible:ring-2 focus-visible:ring-[#355E3B] focus-visible:ring-offset-2"
+                    className="pm-auth-input pm-auth-passwordInput"
                   />
 
                   <button
                     type="button"
                     onClick={() => setShowPassword((current) => !current)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="absolute inset-y-0 right-1 flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#355E3B] hover:bg-[#F7F5EE]"
+                    className="pm-auth-passwordToggle"
                   >
                     <EyeIcon hidden={!showPassword} />
                   </button>
@@ -559,7 +504,7 @@ export default function AdminLoginPage() {
               {errorMessage && (
                 <p
                   role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800"
+                  className="pm-auth-errorMessage"
                 >
                   {errorMessage}
                 </p>
@@ -568,7 +513,7 @@ export default function AdminLoginPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="flex min-h-12 w-full items-center justify-center rounded-full bg-[#355E3B] px-6 py-3 text-base font-semibold text-white shadow-md transition hover:bg-[#173B2F] disabled:cursor-wait disabled:opacity-75"
+                className="pm-auth-primaryButton"
               >
                 {isSubmitting ? "Verifying account..." : "Continue securely"}
               </button>
@@ -576,11 +521,11 @@ export default function AdminLoginPage() {
           )}
 
           {step === "factor" && (
-            <form className="mt-8 space-y-5" onSubmit={handleChallengeSubmit}>
+            <form className="pm-auth-form" onSubmit={handleChallengeSubmit}>
               <div>
                 <label
                   htmlFor="admin-factor"
-                  className="mb-2 block text-sm font-semibold text-[#24352B]"
+                  className="pm-auth-label"
                 >
                   Registered authenticator
                 </label>
@@ -590,7 +535,7 @@ export default function AdminLoginPage() {
                   value={selectedFactorId}
                   onChange={(event) => setSelectedFactorId(event.target.value)}
                   required
-                  className="min-h-12 w-full rounded-xl border border-[#B6A58A]/70 bg-[#FDFCFA] px-4 text-base text-[#24352B] outline-none focus-visible:ring-2 focus-visible:ring-[#355E3B] focus-visible:ring-offset-2"
+                  className="pm-auth-input"
                 >
                   {factors.map((factor, index) => (
                     <option key={factor.id} value={factor.id}>
@@ -601,7 +546,7 @@ export default function AdminLoginPage() {
               </div>
 
               {errorMessage && (
-                <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800">
+                <p role="alert" className="pm-auth-errorMessage">
                   {errorMessage}
                 </p>
               )}
@@ -609,7 +554,7 @@ export default function AdminLoginPage() {
               <button
                 type="submit"
                 disabled={isSubmitting || !selectedFactorId}
-                className="flex min-h-12 w-full items-center justify-center rounded-full bg-[#355E3B] px-6 py-3 text-base font-semibold text-white shadow-md transition hover:bg-[#173B2F] disabled:cursor-wait disabled:opacity-75"
+                className="pm-auth-primaryButton"
               >
                 {isSubmitting ? "Preparing verification..." : "Continue"}
               </button>
@@ -618,7 +563,7 @@ export default function AdminLoginPage() {
                 type="button"
                 onClick={useDifferentAccount}
                 disabled={isSubmitting}
-                className="min-h-11 w-full rounded-full px-4 py-2 text-sm font-semibold text-[#355E3B] hover:bg-[#F7F5EE] disabled:opacity-60"
+                className="pm-auth-secondaryTextButton"
               >
                 Use a different account
               </button>
@@ -626,11 +571,11 @@ export default function AdminLoginPage() {
           )}
 
           {step === "code" && (
-            <form className="mt-8 space-y-5" onSubmit={handleCodeSubmit}>
+            <form className="pm-auth-form" onSubmit={handleCodeSubmit}>
               <div>
                 <label
                   htmlFor="admin-totp-code"
-                  className="mb-2 block text-sm font-semibold text-[#24352B]"
+                  className="pm-auth-label"
                 >
                   Authenticator code
                 </label>
@@ -650,12 +595,12 @@ export default function AdminLoginPage() {
                     setErrorMessage("");
                   }}
                   placeholder="Enter your current code"
-                  className="min-h-12 w-full rounded-xl border border-[#B6A58A]/70 bg-[#FDFCFA] px-4 text-center text-xl tracking-[0.35em] text-[#24352B] outline-none transition placeholder:text-sm placeholder:tracking-normal focus-visible:ring-2 focus-visible:ring-[#355E3B] focus-visible:ring-offset-2"
+                  className="pm-auth-input pm-auth-codeInput"
                 />
               </div>
 
               {errorMessage && (
-                <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800">
+                <p role="alert" className="pm-auth-errorMessage">
                   {errorMessage}
                 </p>
               )}
@@ -663,7 +608,7 @@ export default function AdminLoginPage() {
               <button
                 type="submit"
                 disabled={isSubmitting || code.length < 6}
-                className="flex min-h-12 w-full items-center justify-center rounded-full bg-[#355E3B] px-6 py-3 text-base font-semibold text-white shadow-md transition hover:bg-[#173B2F] disabled:cursor-wait disabled:opacity-75"
+                className="pm-auth-primaryButton"
               >
                 {isSubmitting ? "Verifying code..." : "Verify and sign in"}
               </button>
@@ -677,7 +622,7 @@ export default function AdminLoginPage() {
                   setStep("factor");
                 }}
                 disabled={isSubmitting}
-                className="min-h-11 w-full rounded-full px-4 py-2 text-sm font-semibold text-[#355E3B] hover:bg-[#F7F5EE] disabled:opacity-60"
+                className="pm-auth-secondaryTextButton"
               >
                 Choose another authenticator
               </button>
@@ -686,7 +631,7 @@ export default function AdminLoginPage() {
                 type="button"
                 onClick={useDifferentAccount}
                 disabled={isSubmitting}
-                className="min-h-11 w-full rounded-full px-4 py-2 text-sm font-semibold text-[#59675B] hover:bg-[#F7F5EE] disabled:opacity-60"
+                className="pm-auth-secondaryTextButton"
               >
                 Use a different account
               </button>
@@ -694,8 +639,8 @@ export default function AdminLoginPage() {
           )}
 
           {step === "enroll" && (
-            <div className="mt-8 space-y-5">
-              <div className="rounded-xl border border-[#B6A58A]/40 bg-[#F7F5EE] p-4">
+            <div className="pm-auth-form">
+              <div className="pm-auth-setupCard">
                 <p className="text-sm font-semibold text-[#24352B]">
                   Scan this QR code
                 </p>
@@ -708,7 +653,7 @@ export default function AdminLoginPage() {
                   />
                 </div>
 
-                <p className="mt-4 text-xs leading-5 text-[#687368]">
+                <p className="pm-auth-setupDescription">
                   If you cannot scan the QR code, enter the setup key manually
                   in your authenticator app.
                 </p>
@@ -725,7 +670,7 @@ export default function AdminLoginPage() {
                   setErrorMessage("");
                   setStep("enroll-code");
                 }}
-                className="flex min-h-12 w-full items-center justify-center rounded-full bg-[#355E3B] px-6 py-3 text-base font-semibold text-white shadow-md transition hover:bg-[#173B2F]"
+                className="pm-auth-primaryButton"
               >
                 I have added the authenticator
               </button>
@@ -734,7 +679,7 @@ export default function AdminLoginPage() {
                 type="button"
                 onClick={useDifferentAccount}
                 disabled={isSubmitting}
-                className="min-h-11 w-full rounded-full px-4 py-2 text-sm font-semibold text-[#59675B] hover:bg-[#F7F5EE] disabled:opacity-60"
+                className="pm-auth-secondaryTextButton"
               >
                 Cancel and use a different account
               </button>
@@ -742,11 +687,11 @@ export default function AdminLoginPage() {
           )}
 
           {step === "enroll-code" && (
-            <form className="mt-8 space-y-5" onSubmit={handleEnrollmentSubmit}>
+            <form className="pm-auth-form" onSubmit={handleEnrollmentSubmit}>
               <div>
                 <label
                   htmlFor="admin-enrollment-code"
-                  className="mb-2 block text-sm font-semibold text-[#24352B]"
+                  className="pm-auth-label"
                 >
                   Authenticator code
                 </label>
@@ -766,12 +711,12 @@ export default function AdminLoginPage() {
                     setErrorMessage("");
                   }}
                   placeholder="Enter your current code"
-                  className="min-h-12 w-full rounded-xl border border-[#B6A58A]/70 bg-[#FDFCFA] px-4 text-center text-xl tracking-[0.35em] text-[#24352B] outline-none transition placeholder:text-sm placeholder:tracking-normal focus-visible:ring-2 focus-visible:ring-[#355E3B] focus-visible:ring-offset-2"
+                  className="pm-auth-input pm-auth-codeInput"
                 />
               </div>
 
               {errorMessage && (
-                <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800">
+                <p role="alert" className="pm-auth-errorMessage">
                   {errorMessage}
                 </p>
               )}
@@ -779,7 +724,7 @@ export default function AdminLoginPage() {
               <button
                 type="submit"
                 disabled={isSubmitting || code.length < 6}
-                className="flex min-h-12 w-full items-center justify-center rounded-full bg-[#355E3B] px-6 py-3 text-base font-semibold text-white shadow-md transition hover:bg-[#173B2F] disabled:cursor-wait disabled:opacity-75"
+                className="pm-auth-primaryButton"
               >
                 {isSubmitting ? "Confirming setup..." : "Verify and finish setup"}
               </button>
@@ -792,7 +737,7 @@ export default function AdminLoginPage() {
                   setStep("enroll");
                 }}
                 disabled={isSubmitting}
-                className="min-h-11 w-full rounded-full px-4 py-2 text-sm font-semibold text-[#355E3B] hover:bg-[#F7F5EE] disabled:opacity-60"
+                className="pm-auth-secondaryTextButton"
               >
                 Back to QR code
               </button>
@@ -802,18 +747,14 @@ export default function AdminLoginPage() {
           {errorMessage && step === "enroll" && (
             <p
               role="alert"
-              className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800"
+              className="pm-auth-errorMessage"
             >
               {errorMessage}
             </p>
           )}
 
-          <p className="mt-7 border-t border-[#B6A58A]/35 pt-5 text-center text-xs leading-5 text-[#777D75]">
-            Administrator access requires password verification and a verified
-            authenticator.
-          </p>
-        </section>
-      </div>
-    </main>
+        </div>
+      </section>
+    </AuthPageShell>
   );
 }

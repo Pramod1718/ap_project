@@ -4,6 +4,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
+import AuthPageShell, {
+  AuthPanelBrand,
+} from "@/components/auth/auth-page-shell";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -162,138 +165,147 @@ export default function ResetPasswordPage() {
     }
   }
 
-  const inputClass =
-    "w-full rounded-xl border border-[#B6A58A] bg-white px-4 py-3 pr-16 text-base text-black placeholder:text-gray-500 outline-none focus:border-[#355E3B] focus:ring-2 focus:ring-[#355E3B]";
-
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#F7F5EE] px-5 py-10">
-      <div className="w-full max-w-md rounded-3xl border border-[#B6A58A] bg-white p-8 shadow-lg">
-        <div className="mb-6">
-          <p className="mb-2 text-sm font-semibold tracking-wide text-[#A68A45]">
-            POCKETMART
-          </p>
-
-          <h1 className="text-3xl font-bold text-[#173B2F]">
-            Reset Password
-          </h1>
-
-          <p className="mt-2 text-sm leading-6 text-gray-600">
+    <AuthPageShell
+      audience="POCKETMART · ACCOUNT RECOVERY"
+      pageTitle={
+        <>
+          Your account, <span>back in reach.</span>
+        </>
+      }
+      welcomeTitle={
+        <>
+          A fresh start for your <em>PocketMart</em> account
+        </>
+      }
+      welcomeText="Use your secure recovery link to choose a new password and return to your in-store shopping journey."
+      footerText="Password recovery is protected by your verified PocketMart session."
+    >
+      <section
+        className="pm-auth-formPanel pm-auth-loginPanel"
+        aria-labelledby="reset-password-title"
+      >
+        <div className="pm-auth-formContents">
+          <AuthPanelBrand />
+          <p className="pm-auth-formEyebrow">ACCOUNT RECOVERY</p>
+          <h2 id="reset-password-title" className="pm-auth-formTitle">
+            Reset password
+          </h2>
+          <p className="pm-auth-formDescription">
             Create a new password for your PocketMart account.
           </p>
-        </div>
 
-        {checkingSession ? (
-          <p className="rounded-lg bg-[#F7F5EE] p-4 text-sm text-[#173B2F]">
-            Verifying your reset link...
-          </p>
-        ) : !sessionReady ? (
-          <div>
-            <p className="rounded-lg bg-red-50 p-3 text-sm leading-6 text-red-700">
-              {error}
+          {checkingSession ? (
+            <p className="pm-auth-statusMessage" role="status">
+              Verifying your reset link...
             </p>
-
-            <button
-              type="button"
-              onClick={() => router.push("/login")}
-              className="mt-5 w-full rounded-xl bg-[#355E3B] px-5 py-3 font-semibold text-white transition hover:bg-[#173B2F]"
-            >
-              Back to Login
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={handleReset} className="space-y-5">
-            <div>
-              <label
-                htmlFor="new-password"
-                className="mb-2 block text-sm font-medium text-[#173B2F]"
-              >
-                New Password
-              </label>
-
-              <div className="relative">
-                <input
-                  id="new-password"
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
-                  placeholder="Enter new password"
-                  className={inputClass}
-                />
-
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#355E3B]"
-                >
-                  {showPassword ? "Hide" : "Show"}
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="confirm-password"
-                className="mb-2 block text-sm font-medium text-[#173B2F]"
-              >
-                Confirm New Password
-              </label>
-
-              <div className="relative">
-                <input
-                  id="confirm-password"
-                  type={showConfirmPassword ? "text" : "password"}
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
-                  placeholder="Confirm new password"
-                  className={inputClass}
-                />
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setShowConfirmPassword(!showConfirmPassword)
-                  }
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#355E3B]"
-                >
-                  {showConfirmPassword ? "Hide" : "Show"}
-                </button>
-              </div>
-            </div>
-
-            {error && (
-              <p
-                role="alert"
-                className="rounded-lg bg-red-50 p-3 text-sm text-red-700"
-              >
+          ) : !sessionReady ? (
+            <div className="pm-auth-form">
+              <p role="alert" className="pm-auth-errorMessage">
                 {error}
               </p>
-            )}
 
-            {message && (
-              <p
-                role="status"
-                className="rounded-lg bg-green-50 p-3 text-sm text-green-700"
+              <button
+                type="button"
+                onClick={() => router.push("/login")}
+                className="pm-auth-primaryButton"
               >
-                {message}
-              </p>
-            )}
+                Back to sign in
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleReset} className="pm-auth-form">
+              <div className="pm-auth-field">
+                <label htmlFor="new-password" className="pm-auth-label">
+                  New password
+                </label>
 
-            <button
-              type="submit"
-              disabled={loading || !sessionReady}
-              className="w-full rounded-xl bg-[#355E3B] px-5 py-3 font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {loading ? "Updating Password..." : "Update Password"}
-            </button>
-          </form>
-        )}
-      </div>
-    </main>
+                <div className="pm-auth-passwordWrap">
+                  <input
+                    id="new-password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    placeholder="Enter new password"
+                    className="pm-auth-input pm-auth-passwordInput"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((current) => !current)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                    className="pm-auth-passwordToggle"
+                  >
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="pm-auth-field">
+                <label htmlFor="confirm-password" className="pm-auth-label">
+                  Confirm new password
+                </label>
+
+                <div className="pm-auth-passwordWrap">
+                  <input
+                    id="confirm-password"
+                    type={showConfirmPassword ? "text" : "password"}
+                    value={confirmPassword}
+                    onChange={(event) =>
+                      setConfirmPassword(event.target.value)
+                    }
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    placeholder="Confirm new password"
+                    className="pm-auth-input pm-auth-passwordInput"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShowConfirmPassword((current) => !current)
+                    }
+                    aria-label={
+                      showConfirmPassword
+                        ? "Hide confirm password"
+                        : "Show confirm password"
+                    }
+                    aria-pressed={showConfirmPassword}
+                    className="pm-auth-passwordToggle"
+                  >
+                    {showConfirmPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
+              </div>
+
+              {error && (
+                <p role="alert" className="pm-auth-errorMessage">
+                  {error}
+                </p>
+              )}
+
+              {message && (
+                <p role="status" className="pm-auth-successMessage">
+                  {message}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading || !sessionReady}
+                className="pm-auth-primaryButton"
+              >
+                {loading ? "Updating Password..." : "Update Password"}
+              </button>
+            </form>
+          )}
+        </div>
+      </section>
+    </AuthPageShell>
   );
 }

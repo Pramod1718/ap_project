@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "ScanKart | Customer Login",
+  title: "PocketMart | Sign in",
 };
 
 export default function LoginLayout({
