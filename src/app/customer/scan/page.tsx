@@ -341,6 +341,7 @@ export default function ScanPage() {
     };
   }, []);
 
+  // Add one unit through the secure database function.
   async function addToCart() {
     if (!product || !sessionId || cartBusy) return;
 
@@ -387,39 +388,22 @@ export default function ScanPage() {
       const currentQuantity = existingItem?.quantity ?? 0;
 
       if (currentQuantity + 1 > availableStock) {
-        setProduct({
-          ...product,
-          stock_quantity: availableStock,
-        });
-
         setMessage(
           `Only ${availableStock} unit(s) are available in stock.`
         );
         return;
       }
 
-      if (existingItem) {
-        const { error } = await supabase
-          .from("shopping_cart_items")
-          .update({
-            quantity: currentQuantity + 1,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", existingItem.id)
-          .eq("status", "active");
+      const { error: quantityError } = await supabase.rpc(
+        "set_shopping_cart_item_quantity",
+        {
+          p_shopping_session_id: sessionId,
+          p_product_id: product.id,
+          p_quantity: currentQuantity + 1,
+        }
+      );
 
-        if (error) throw error;
-      } else {
-        const { error } = await supabase
-          .from("shopping_cart_items")
-          .insert({
-            shopping_session_id: sessionId,
-            product_id: product.id,
-            quantity: 1,
-          });
-
-        if (error) throw error;
-      }
+      if (quantityError) throw quantityError;
 
       await loadCart();
 
@@ -438,6 +422,7 @@ export default function ScanPage() {
     }
   }
 
+  // Update quantity through the secure database function.
   async function updateQuantity(item: CartItem, change: number) {
     if (cartBusy || item.status !== "active") return;
 
@@ -458,14 +443,18 @@ export default function ScanPage() {
 
         if (error) throw error;
       } else {
-        const { error } = await supabase
-          .from("shopping_cart_items")
-          .update({
-            quantity: newQuantity,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", item.id)
-          .eq("status", "active");
+        if (!item.products?.id) {
+          throw new Error("Product details are unavailable.");
+        }
+
+        const { error } = await supabase.rpc(
+          "set_shopping_cart_item_quantity",
+          {
+            p_shopping_session_id: sessionId,
+            p_product_id: item.products.id,
+            p_quantity: newQuantity,
+          }
+        );
 
         if (error) throw error;
       }
@@ -473,7 +462,12 @@ export default function ScanPage() {
       await loadCart();
     } catch (error) {
       console.error("Cart update error:", error);
-      setMessage("Could not update your cart. Please try again.");
+
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not update your cart. Please try again."
+      );
     } finally {
       setCartBusy(false);
     }

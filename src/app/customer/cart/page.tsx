@@ -250,7 +250,7 @@ export default function CustomerCartPage() {
     if (sessionId) void loadCart();
   }, [sessionId, loadCart]);
 
-  // Change quantity only for products that have not been requested.
+  // Update quantity through the database stock-validation RPC.
   async function changeQuantity(item: CartItem, change: number) {
     if (!sessionId || cartBusy || item.status !== "active") return;
 
@@ -261,53 +261,31 @@ export default function CustomerCartPage() {
       const supabase = createClient();
       const newQuantity = item.quantity + change;
 
-      if (change > 0) {
+      if (newQuantity <= 0) {
+        const { error } = await supabase
+          .from("shopping_cart_items")
+          .delete()
+          .eq("id", item.id)
+          .eq("shopping_session_id", sessionId)
+          .eq("status", "active");
+
+        if (error) throw error;
+      } else {
         if (!item.products?.id) {
           throw new Error("Product details are unavailable.");
         }
 
-        const { data: inventory, error: inventoryError } =
-          await supabase
-            .from("inventory")
-            .select("stock_quantity")
-            .eq("product_id", item.products.id)
-            .maybeSingle();
-
-        if (inventoryError) throw inventoryError;
-
-        const availableStock = Number(
-          inventory?.stock_quantity ?? 0
+        const { error } = await supabase.rpc(
+          "set_shopping_cart_item_quantity",
+          {
+            p_shopping_session_id: sessionId,
+            p_product_id: item.products.id,
+            p_quantity: newQuantity,
+          }
         );
 
-        if (newQuantity > availableStock) {
-          setErrorMessage(
-            availableStock === 0
-              ? `${item.products.name} is currently out of stock.`
-              : `Only ${availableStock} units of ${item.products.name} are available.`
-          );
-          return;
-        }
+        if (error) throw error;
       }
-
-      const { error } =
-        newQuantity <= 0
-          ? await supabase
-              .from("shopping_cart_items")
-              .delete()
-              .eq("id", item.id)
-              .eq("shopping_session_id", sessionId)
-              .eq("status", "active")
-          : await supabase
-              .from("shopping_cart_items")
-              .update({
-                quantity: newQuantity,
-                updated_at: new Date().toISOString(),
-              })
-              .eq("id", item.id)
-              .eq("shopping_session_id", sessionId)
-              .eq("status", "active");
-
-      if (error) throw error;
 
       await loadCart();
     } catch (error) {
@@ -422,14 +400,12 @@ export default function CustomerCartPage() {
     setErrorMessage("");
 
     try {
-      // Load Razorpay Checkout.js.
       const scriptLoaded = await loadRazorpayScript();
 
       if (!scriptLoaded || !window.Razorpay) {
         throw new Error("Could not load the payment window. Please try again.");
       }
 
-      // Ask our server to create or reuse an order for this bill.
       const orderResponse = await fetch("/api/payments/razorpay/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -442,7 +418,6 @@ export default function CustomerCartPage() {
         throw new Error(orderData.error || "Could not start online payment.");
       }
 
-      // Open Razorpay Checkout.
       const RazorpayCheckout = window.Razorpay;
 
       if (!RazorpayCheckout) {

@@ -1,18 +1,15 @@
+
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-
-type NavItem = {
-  label: string;
-  icon: string;
-};
+import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
 
 export type OrderItem = {
   id: string;
   bill_number: number;
   customer_id: string;
-  customer_name?: string;
+  customer_name: string;
   total_amount: number;
   status: string;
   created_at: string;
@@ -32,561 +29,741 @@ export type ActivityItem = {
   at: string;
 };
 
+export type ActivityDay = {
+  date: string;
+  label: string;
+  sessions: number;
+};
+
+export type ProductRequestItem = {
+  product_id: string;
+  product_name: string;
+  image_url: string | null;
+  request_count: number;
+};
+
+export type CounterItem = {
+  name: string;
+  pending: number;
+  accepted: number;
+  collected: number;
+};
+
 export type DashboardData = {
   adminName: string;
-  adminProfileError: boolean;
   adminEmail: string;
   currentDate: string;
   totalOrders: number | null;
   totalCustomers: number | null;
-  pendingCollections: number | null;
+  totalStaff: number | null;
   totalProducts: number | null;
-  errors: Record<string, string | null>;
+  activeSessions: number | null;
+  pendingCollections: number | null;
+  acceptedTasks: number | null;
+  completedTasks: number | null;
+  cancelledTasks: number | null;
+  activitySeries: ActivityDay[];
+  topProducts: ProductRequestItem[];
+  counters: CounterItem[];
   orders: OrderItem[];
   inventory: InventoryItem[];
   activities: ActivityItem[];
+  errors: Record<string, string | null>;
 };
 
-const navigation: NavItem[] = [
-  { label: "Overview", icon: "overview" },
-  { label: "Products", icon: "products" },
-  { label: "Orders", icon: "orders" },
-  { label: "Customers", icon: "customers" },
-  { label: "Staff", icon: "staff" },
-  { label: "Payments", icon: "payments" },
-  { label: "GST Reports", icon: "reports" },
-  { label: "Inventory", icon: "inventory" },
-  { label: "Analytics", icon: "analytics" },
-  { label: "Notifications", icon: "notifications" },
-  { label: "Settings", icon: "settings" },
-];
-
-const metrics: {
-  key: string;
-  errorKey?: keyof DashboardData["errors"];
-  label: string;
-  icon: string;
-  value: (data: DashboardData) => string;
-  note: string;
-}[] = [
-  {
-    key: "today-sales",
-    label: "Today's Sales",
-    icon: "₹",
-    value: () => "Payment integration pending",
-    note: "Sales totals will appear after payment integration",
-  },
-  {
-    key: "total-revenue",
-    label: "Total Revenue",
-    icon: "↗",
-    value: () => "Payment integration pending",
-    note: "Revenue reporting is not available yet",
-  },
-  {
-    key: "totalOrders",
-    errorKey: "totalOrders",
-    label: "Total Orders",
-    icon: "▤",
-    value: (data) => count(data.totalOrders),
-    note: "Bills created",
-  },
-  {
-    key: "totalCustomers",
-    errorKey: "totalCustomers",
-    label: "Total Customers",
-    icon: "♙",
-    value: (data) => count(data.totalCustomers),
-    note: "Registered customer profiles",
-  },
-  {
-    key: "pendingCollections",
-    errorKey: "pendingCollections",
-    label: "Pending Collections",
-    icon: "◷",
-    value: (data) => count(data.pendingCollections),
-    note: "Collection tasks awaiting staff",
-  },
-  {
-    key: "totalProducts",
-    errorKey: "totalProducts",
-    label: "Total Products",
-    icon: "▦",
-    value: (data) => count(data.totalProducts),
-    note: "Products in the catalogue",
-  },
-];
-
-function currency(value: number | null) {
-  return value === null
-    ? "Unavailable"
-    : new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: "INR",
-        maximumFractionDigits: 0,
-      }).format(value);
+function number(value: number | null | undefined) {
+  return value === null || value === undefined
+    ? "—"
+    : value.toLocaleString("en-IN");
 }
 
-function count(value: number | null) {
-  return value === null ? "Unavailable" : new Intl.NumberFormat("en-IN").format(value);
+function money(value: number) {
+  return `₹${value.toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
-function iconPath(icon: string) {
-  const paths: Record<string, string> = {
-    overview: "M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z",
-    products: "M4 5h16v14H4z M8 9h8 M8 13h5",
-    orders: "M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4",
-    customers: "M16 20v-1.5a4.5 4.5 0 0 0-4.5-4.5h-3A4.5 4.5 0 0 0 4 18.5V20 M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7 M16 3.2a3.5 3.5 0 0 1 0 6.8 M17 14a4.5 4.5 0 0 1 3 4.3V20",
-    staff: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21a8 8 0 0 1 16 0",
-    payments: "M3 6h18v13H3z M3 10h18 M7 15h4",
-    reports: "M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5",
-    inventory: "m12 3 9 5-9 5-9-5 9-5z M3 8v9l9 5 9-5V8 M12 13v9",
-    analytics: "M4 20V10 M10 20V4 M16 20v-7 M22 20H2",
-    notifications: "M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4",
-    settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.2l-.2.1h-3.4l-.1-.2a1.7 1.7 0 0 0-1.5-1l-.2.1-2.9-1.7.1-.2a1.7 1.7 0 0 0-.2-1.8l-.1-.2v-3.4l.2-.1a1.7 1.7 0 0 0 1-1.5l-.1-.2 1.7-2.9.2.1a1.7 1.7 0 0 0 1.8-.2l.2-.1h3.4l.1.2a1.7 1.7 0 0 0 1.5 1l.2-.1 2.9 1.7-.1.2a1.7 1.7 0 0 0 .2 1.8l.1.2v3.4z",
-  };
-
-  return paths[icon] ?? paths.overview;
+function dateLabel(value: string) {
+  return new Date(value).toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
-function BrandMark() {
-  return (
-    <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#F7F5EE] text-[#173B2F]">
-      <svg viewBox="0 0 24 24" className="size-6" fill="none" aria-hidden="true">
-        <path
-          d="M4 9h16l-1.5 11h-13L4 9Z M7 9l5-6 5 6 M8 13v4m4-4v4m4-4v4"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </div>
+function relativeTime(value: string) {
+  const minutes = Math.max(
+    0,
+    Math.floor((Date.now() - new Date(value).getTime()) / 60000),
   );
+
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hr ago`;
+
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
-function NavigationIcon({ name }: { name: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-5 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.55"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d={iconPath(name)} />
-    </svg>
-  );
-}
-
-function Sidebar({
-  isOpen,
-  onNavigate,
+function Panel({
+  title,
+  subtitle,
+  children,
+  action,
 }: {
-  isOpen: boolean;
-  onNavigate: () => void;
+  title: string;
+  subtitle?: string;
+ children: ReactNode;
+action?: ReactNode;
 }) {
   return (
-    <>
-      {isOpen && (
-        <button
-          type="button"
-          aria-label="Close navigation menu"
-          onClick={onNavigate}
-          className="fixed inset-0 z-30 bg-[#10251D]/55 md:hidden"
-        />
-      )}
-      <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[278px] flex-col bg-[#173B2F] px-5 pb-5 pt-6 text-white shadow-2xl transition-transform duration-200 md:translate-x-0 ${
-          isOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
-      >
-        <Link
-          href="/admin/dashboard"
-          onClick={onNavigate}
-          className="flex items-center gap-3 px-1"
-          aria-label="PocketMart dashboard"
-        >
-          <BrandMark />
-          <span>
-            <span className="block text-lg font-semibold tracking-tight">
-              PocketMart
-            </span>
-            <span className="mt-0.5 block text-[10px] font-medium uppercase tracking-[0.2em] text-[#C8D4CA]">
-              Admin console
-            </span>
-          </span>
-        </Link>
-
-        <p className="mb-3 mt-10 px-3 text-[10px] font-semibold uppercase tracking-[0.19em] text-[#A7B9AA]">
-          Workspace
-        </p>
-        <nav aria-label="Admin navigation" className="grid gap-1">
-          {navigation.map((item) =>
-            item.label === "Overview" ? (
-              <Link
-                key={item.label}
-                href="/admin/dashboard"
-                onClick={onNavigate}
-                aria-current="page"
-                className="flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/10 px-3 text-sm font-semibold text-white shadow-sm"
-              >
-                <NavigationIcon name={item.icon} />
-                <span>{item.label}</span>
-              </Link>
-            ) : (
-              <div
-                key={item.label}
-                aria-disabled="true"
-                title={`${item.label} is coming soon`}
-                className="flex min-h-11 cursor-not-allowed items-center gap-3 rounded-xl px-3 text-sm font-medium text-[#BDCCC0]/75"
-              >
-                <NavigationIcon name={item.icon} />
-                <span className="flex-1">{item.label}</span>
-                <span className="rounded-full border border-white/15 px-2 py-0.5 text-[9px] font-medium text-[#D4DDCF]">
-                  Soon
-                </span>
-              </div>
-            )
+    <section className="min-w-0 rounded-2xl border border-[#E5E0D5] bg-white p-5 shadow-sm">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-bold text-[#252923]">{title}</h2>
+          {subtitle && (
+            <p className="mt-1 text-xs text-[#73766E]">{subtitle}</p>
           )}
-        </nav>
-
-        <div className="mt-auto rounded-2xl border border-white/10 bg-white/[0.06] p-4">
-          <p className="text-xs font-semibold text-white">Store operations</p>
-          <p className="mt-1.5 text-[11px] leading-5 text-[#C0CEC2]">
-            Scan. Select. Collect.
-          </p>
         </div>
-      </aside>
-    </>
+        {action}
+      </div>
+      {children}
+    </section>
   );
 }
 
 function MetricCard({
   label,
-  icon,
   value,
   note,
-  error,
+  icon,
+  tone,
 }: {
   label: string;
-  icon: string;
-  value: string;
+  value: number | null;
   note: string;
-  error: string | null;
+  icon: string;
+  tone: string;
 }) {
   return (
-    <article className="rounded-2xl border border-[#E8E4DA] bg-white p-4 shadow-[0_6px_24px_rgba(23,59,47,0.035)] sm:p-5">
+    <div className="rounded-2xl border border-[#E5E0D5] bg-white p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-medium text-[#69766C] sm:text-sm">{label}</p>
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#EDF1E9] text-sm font-semibold text-[#355E3B]">
-          {icon}
-        </span>
-      </div>
-      <p
-        className={`mt-4 break-words text-[1.55rem] font-semibold tracking-tight text-[#173B2F] sm:text-[1.8rem] ${
-          value === "Unavailable" || value === "Payment integration pending"
-            ? "text-sm leading-5 text-[#806B43]"
-            : ""
-        }`}
-      >
-        {value}
-      </p>
-      <p className="mt-1.5 text-[11px] leading-5 text-[#899187]">{note}</p>
-      {error && <p className="mt-2 text-[11px] leading-4 text-[#9A5A36]">{error}</p>}
-    </article>
-  );
-}
-
-function PaymentIntegrationPending() {
-  return (
-    <section className="rounded-2xl border border-[#E8E4DA] bg-white p-5 shadow-[0_6px_24px_rgba(23,59,47,0.035)] sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-[#173B2F]">Sales reporting</h2>
-          <p className="mt-1 text-xs text-[#81897F]">
-            Revenue totals and sales trends
+          <p className="text-sm font-medium text-[#73766E]">{label}</p>
+          <p className="mt-3 text-3xl font-bold tracking-tight text-[#252923]">
+            {number(value)}
           </p>
         </div>
-        <span className="rounded-full bg-[#F5F1E7] px-3 py-1.5 text-[10px] font-semibold text-[#806B43]">
-          Payment integration pending
-        </span>
+        <div
+          className={`flex h-11 w-11 items-center justify-center rounded-xl text-xl ${tone}`}
+          aria-hidden="true"
+        >
+          {icon}
+        </div>
       </div>
-      <DataMessage
-        title="Payment integration pending"
-        message="Sales totals and trends are not shown until successful payments can be verified reliably. No revenue values are being estimated."
-      />
-    </section>
-  );
-}
-
-function DataMessage({
-  title,
-  message,
-}: {
-  title: string;
-  message: string;
-}) {
-  return (
-    <div className="mt-6 rounded-xl border border-dashed border-[#D8D4C8] bg-[#FBFAF7] px-4 py-8 text-center">
-      <p className="text-sm font-semibold text-[#3D5142]">{title}</p>
-      <p className="mx-auto mt-2 max-w-md text-xs leading-5 text-[#7D857B]">
-        {message}
-      </p>
+      <p className="mt-3 text-xs text-[#73766E]">{note}</p>
     </div>
   );
 }
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(value));
-}
-
-function statusStyle(status: string) {
-  const normalized = status.toLowerCase();
-  if (normalized === "paid" || normalized === "completed" || normalized === "collected") {
-    return "bg-[#EAF1E8] text-[#355E3B]";
-  }
-  if (normalized === "pending") return "bg-[#F5EFDF] text-[#896F35]";
-  return "bg-[#F0EFEA] text-[#687267]";
-}
-
-function AdminDashboard({ data }: { data: DashboardData }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const initials = data.adminName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
+function ActivityChart({ data }: { data: ActivityDay[] }) {
+  const [period, setPeriod] = useState<7 | 30>(7);
+  const visible = data.slice(-period);
+  const maximum = Math.max(1, ...visible.map((item) => item.sessions));
 
   return (
-    <div className="min-h-screen bg-[#F7F5EE] text-[#26372D]">
-      <Sidebar isOpen={menuOpen} onNavigate={() => setMenuOpen(false)} />
-      <main className="min-h-screen md:pl-[278px]">
-        <div className="mx-auto max-w-[1600px] px-4 pb-10 pt-5 sm:px-7 sm:pt-7 lg:px-10">
-          <header className="mb-7 flex items-center justify-between gap-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setMenuOpen(true)}
-                aria-label="Open navigation menu"
-                aria-expanded={menuOpen}
-                className="grid size-10 shrink-0 place-items-center rounded-xl border border-[#E4E0D5] bg-white text-[#173B2F] md:hidden"
-              >
-                <span className="text-xl leading-none" aria-hidden="true">☰</span>
-              </button>
-              <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#A68A45]">
-                  PocketMart / Admin
-                </p>
-                <h1 className="mt-1 truncate text-xl font-semibold tracking-tight text-[#173B2F] sm:text-2xl">
-                  Overview
-                </h1>
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-              <label className="hidden min-w-[190px] items-center gap-2 rounded-xl border border-[#E4E0D5] bg-white px-3 py-2.5 lg:flex">
-                <svg viewBox="0 0 24 24" className="size-4 text-[#879084]" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                  <circle cx="10.8" cy="10.8" r="6.8" />
-                  <path d="m16 16 5 5" />
-                </svg>
-                <input
-                  aria-label="Search dashboard"
-                  placeholder="Search"
-                  className="w-full bg-transparent text-xs text-[#34473A] outline-none placeholder:text-[#9AA095]"
-                />
-              </label>
-              <button
-                type="button"
-                aria-label="Notifications (coming soon)"
-                title="Notifications coming soon"
-                className="relative grid size-10 place-items-center rounded-xl border border-[#E4E0D5] bg-white text-[#355E3B]"
-              >
-                <NavigationIcon name="notifications" />
-              </button>
-              <div className="flex items-center gap-2.5 border-l border-[#DDD9CE] pl-2 sm:pl-4">
-                <div className="grid size-9 place-items-center rounded-full bg-[#355E3B] text-xs font-semibold text-white">
-                  {initials || "A"}
-                </div>
-                <div className="hidden max-w-[160px] sm:block">
-                  <p className="truncate text-xs font-semibold text-[#284233]">{data.adminName}</p>
-                  <p className="truncate text-[10px] text-[#8A9187]">Administrator</p>
-                </div>
-              </div>
-            </div>
-          </header>
-
-          {data.adminProfileError && (
-            <p
-              role="status"
-              className="mb-5 rounded-xl border border-[#D8C89F] bg-[#F5F1E7] px-4 py-3 text-xs leading-5 text-[#6F603F]"
+    <Panel
+      title="Daily shopping activity"
+      subtitle="Number of shopping sessions started each day"
+      action={
+        <div className="flex rounded-lg bg-[#F7F5EE] p-1">
+          {([7, 30] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setPeriod(value)}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
+                period === value
+                  ? "bg-[#173B2F] text-white"
+                  : "text-[#73766E] hover:text-[#173B2F]"
+              }`}
             >
-              Administrator profile could not be loaded. Dashboard data is still available.
-            </p>
+              {value} days
+            </button>
+          ))}
+        </div>
+      }
+    >
+      {visible.length === 0 ? (
+        <p className="py-12 text-center text-sm text-[#73766E]">
+          No shopping activity data available yet.
+        </p>
+      ) : (
+        <div className="flex h-48 items-end gap-1.5 sm:gap-2">
+          {visible.map((item) => {
+            const height = Math.max(
+              item.sessions > 0 ? 5 : 2,
+              (item.sessions / maximum) * 100,
+            );
+
+            return (
+              <div
+                key={item.date}
+                className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
+                title={`${item.label}: ${item.sessions} sessions`}
+              >
+                <span className="text-[10px] font-semibold text-[#73766E]">
+                  {item.sessions || ""}
+                </span>
+                <div className="flex h-full w-full items-end">
+                  <div
+                    className="w-full rounded-t-md bg-[#355E3B] transition-all"
+                    style={{ height: `${height}%` }}
+                  />
+                </div>
+                <span className="text-[9px] text-[#73766E] sm:text-[10px]">
+                  {period === 7 ? item.label : item.date.slice(8)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function TaskStatusChart({ data }: { data: DashboardData }) {
+  const values = [
+    { label: "Pending", value: data.pendingCollections, color: "#B89A55" },
+    { label: "Accepted", value: data.acceptedTasks, color: "#355E3B" },
+    { label: "Completed", value: data.completedTasks, color: "#78A88A" },
+    { label: "Cancelled", value: data.cancelledTasks, color: "#C94B4B" },
+  ];
+
+  const allAvailable = values.every((item) => item.value !== null);
+  const total = values.reduce((sum, item) => sum + (item.value ?? 0), 0);
+
+  let current = 0;
+  const gradient = values
+    .map((item) => {
+      const amount = total > 0 ? ((item.value ?? 0) / total) * 100 : 0;
+      const start = current;
+      current += amount;
+      return `${item.color} ${start}% ${current}%`;
+    })
+    .join(", ");
+
+  return (
+    <Panel
+      title="Task status"
+      subtitle="Current staff task distribution"
+    >
+      {!allAvailable ? (
+        <p className="py-12 text-center text-sm text-[#73766E]">
+          Task status information is unavailable.
+        </p>
+      ) : (
+        <div className="flex flex-col items-center gap-6 sm:flex-row sm:justify-around">
+          <div
+            className="relative flex h-40 w-40 shrink-0 items-center justify-center rounded-full"
+            style={{
+              background:
+                total > 0
+                  ? `conic-gradient(${gradient})`
+                  : "#E5E0D5",
+            }}
+          >
+            <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full bg-white">
+              <span className="text-2xl font-bold text-[#252923]">
+                {number(total)}
+              </span>
+              <span className="text-xs text-[#73766E]">Total tasks</span>
+            </div>
+          </div>
+
+          <div className="w-full space-y-3">
+            {values.map((item) => (
+              <div
+                key={item.label}
+                className="flex items-center justify-between gap-3 text-sm"
+              >
+                <span className="flex items-center gap-2 text-[#73766E]">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: item.color }}
+                  />
+                  {item.label}
+                </span>
+                <span className="font-semibold text-[#252923]">
+                  {number(item.value)}
+                  {total > 0 &&
+                    ` (${Math.round(((item.value ?? 0) / total) * 100)}%)`}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function Sidebar() {
+  const links = [
+    { label: "Dashboard", href: "/admin/dashboard", icon: "▦", active: true },
+    { label: "Products", href: "/admin/products", icon: "▣", active: false },
+  ];
+
+  const comingSoon = [
+    "Customers",
+    "Staff",
+    "Sessions",
+    "Tasks",
+    "Counters",
+    "Reports",
+    "Settings",
+  ];
+
+  return (
+    <aside className="flex w-full shrink-0 flex-col bg-[#173B2F] text-white lg:fixed lg:inset-y-0 lg:left-0 lg:w-[250px]">
+      <div className="border-b border-white/10 px-6 py-6">
+        <Link href="/admin/dashboard" className="block">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#B89A55] text-2xl font-bold text-[#173B2F]">
+              P
+            </div>
+            <div>
+              <p className="text-xl font-bold tracking-wide">PocketMart</p>
+              <p className="mt-0.5 text-[10px] tracking-[0.18em] text-[#D8DCCF]">
+                SCAN. SELECT. COLLECT.
+              </p>
+            </div>
+          </div>
+        </Link>
+      </div>
+
+      <nav className="flex gap-2 overflow-x-auto px-4 py-5 lg:flex-1 lg:flex-col">
+        <p className="hidden px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-white/45 lg:block">
+          Main menu
+        </p>
+        {links.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`flex shrink-0 items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition ${
+              item.active
+                ? "bg-[#B89A55] text-[#173B2F]"
+                : "text-white/75 hover:bg-white/10 hover:text-white"
+            }`}
+          >
+            <span className="text-lg">{item.icon}</span>
+            {item.label}
+          </Link>
+        ))}
+
+        <div className="hidden lg:block">
+          <p className="px-3 pb-2 pt-6 text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">
+            Management
+          </p>
+          {comingSoon.map((label) => (
+            <div
+              key={label}
+              title="This section is not available yet"
+              className="flex cursor-not-allowed items-center justify-between rounded-xl px-4 py-3 text-sm text-white/40"
+            >
+              <span>{label}</span>
+              <span className="text-[9px] uppercase tracking-wider">
+                Soon
+              </span>
+            </div>
+          ))}
+        </div>
+      </nav>
+
+      <div className="hidden border-t border-white/10 p-4 lg:block">
+        <div className="mb-3 rounded-xl bg-white/10 p-3">
+          <p className="text-xs font-semibold">Admin Panel</p>
+          <p className="mt-1 text-[10px] text-white/60">
+            PocketMart management
+          </p>
+        </div>
+        <Link
+          href="/admin/login"
+          className="block rounded-xl px-4 py-2.5 text-sm text-white/75 hover:bg-white/10 hover:text-white"
+        >
+          Log out
+        </Link>
+      </div>
+    </aside>
+  );
+}
+
+export default function AdminDashboard({
+  data,
+}: {
+  data: DashboardData;
+}) {
+  const metrics = [
+    {
+      label: "Total customers",
+      value: data.totalCustomers,
+      note: "Registered customer accounts",
+      icon: "♙",
+      tone: "bg-[#E5EFE3] text-[#355E3B]",
+    },
+    {
+      label: "Total staff",
+      value: data.totalStaff,
+      note: "Registered staff accounts",
+      icon: "♟",
+      tone: "bg-[#F4EBD7] text-[#8A713B]",
+    },
+    {
+      label: "Total products",
+      value: data.totalProducts,
+      note: "Products in the catalogue",
+      icon: "▣",
+      tone: "bg-[#E5EFE3] text-[#355E3B]",
+    },
+    {
+      label: "Active sessions",
+      value: data.activeSessions,
+      note: "Currently active shopping sessions",
+      icon: "◷",
+      tone: "bg-[#F4EBD7] text-[#8A713B]",
+    },
+    {
+      label: "Pending requests",
+      value: data.pendingCollections,
+      note: "Waiting for staff acceptance",
+      icon: "◌",
+      tone: "bg-[#F4EBD7] text-[#8A713B]",
+    },
+    {
+      label: "Accepted tasks",
+      value: data.acceptedTasks,
+      note: "Accepted by staff",
+      icon: "✓",
+      tone: "bg-[#E5EFE3] text-[#355E3B]",
+    },
+    {
+      label: "Completed tasks",
+      value: data.completedTasks,
+      note: "Successfully collected",
+      icon: "✓",
+      tone: "bg-[#E5EFE3] text-[#355E3B]",
+    },
+    {
+      label: "Cancelled tasks",
+      value: data.cancelledTasks,
+      note: "Cancelled collection requests",
+      icon: "×",
+      tone: "bg-[#FCE9E7] text-[#C94B4B]",
+    },
+  ];
+
+  const hasErrors = useMemo(
+    () => Object.values(data.errors).some(Boolean),
+    [data.errors],
+  );
+
+  return (
+    <div className="min-h-screen bg-[#F7F5EE] text-[#252923]">
+      <Sidebar />
+
+      <main className="min-w-0 lg:pl-[250px]">
+        <header className="sticky top-0 z-20 border-b border-[#E5E0D5] bg-[#F7F5EE]/95 px-5 py-4 backdrop-blur sm:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8A713B]">
+                PocketMart administration
+              </p>
+              <h1 className="mt-1 text-2xl font-bold text-[#173B2F]">
+                Admin Dashboard
+              </h1>
+              <p className="mt-1 text-sm text-[#73766E]">
+                Welcome back, {data.adminName || "Administrator"}.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="hidden text-right sm:block">
+                <p className="text-sm font-semibold text-[#252923]">
+                  {data.adminName || "Administrator"}
+                </p>
+                <p className="text-xs text-[#73766E]">
+                  {data.adminEmail || "Admin account"}
+                </p>
+              </div>
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#173B2F] font-bold text-white">
+                {(data.adminName || "A").charAt(0).toUpperCase()}
+              </div>
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-[#73766E]">{data.currentDate}</p>
+        </header>
+
+        <div className="space-y-6 p-5 sm:p-8">
+          {hasErrors && (
+            <div className="rounded-xl border border-[#E8D5A8] bg-[#F4EBD7] px-4 py-3 text-sm text-[#725C2D]">
+              Some dashboard information could not be loaded. Check the
+              Supabase query errors in your server logs.
+            </div>
           )}
 
-          <section className="mb-6 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight text-[#173B2F] sm:text-xl">
-                Store at a glance
+          <section>
+            <div className="mb-4">
+              <h2 className="text-lg font-bold text-[#173B2F]">
+                Store overview
               </h2>
-              <p className="mt-1 text-xs text-[#81897F]">
-                Live overview of PocketMart operations.
+              <p className="mt-1 text-sm text-[#73766E]">
+                Live totals from your PocketMart database
               </p>
             </div>
-            <p className="text-xs font-medium text-[#717A70]">{data.currentDate}</p>
+
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {metrics.map((metric) => (
+                <MetricCard key={metric.label} {...metric} />
+              ))}
+            </div>
           </section>
 
-          <section aria-label="Store summary" className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6">
-            {metrics.map((metric) => (
-              <MetricCard
-                key={metric.key}
-                label={metric.label}
-                icon={metric.icon}
-                value={metric.value(data)}
-                note={metric.note}
-                error={metric.errorKey ? data.errors[metric.errorKey] : null}
-              />
-            ))}
+          <section className="grid gap-5 xl:grid-cols-2">
+            <ActivityChart data={data.activitySeries} />
+            <TaskStatusChart data={data} />
           </section>
 
-          <div className="mt-5 grid gap-5 xl:grid-cols-[1.45fr_1fr]">
-            <PaymentIntegrationPending />
-            <section className="rounded-2xl border border-[#E8E4DA] bg-white p-5 shadow-[0_6px_24px_rgba(23,59,47,0.035)] sm:p-6">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-semibold text-[#173B2F]">Recent orders</h2>
-                  <p className="mt-1 text-xs text-[#81897F]">Latest bills created</p>
-                </div>
-                <span className="rounded-full bg-[#F5F1E7] px-3 py-1.5 text-[10px] font-semibold text-[#806B43]">
-                  Live data
-                </span>
-              </div>
-              {data.errors.recentOrders ? (
-                <DataMessage title="Recent orders unavailable" message={data.errors.recentOrders} />
-              ) : data.orders.length === 0 ? (
-                <DataMessage title="No orders yet" message="Recent bills will appear here when customers check out." />
+          <section className="grid gap-5 xl:grid-cols-2">
+            <Panel
+              title="Most requested products"
+              subtitle="Based on staff collection task records"
+              action={
+                <Link
+                  href="/admin/products"
+                  className="text-xs font-semibold text-[#355E3B] hover:underline"
+                >
+                  Manage products
+                </Link>
+              }
+            >
+              {data.topProducts.length === 0 ? (
+                <p className="py-8 text-center text-sm text-[#73766E]">
+                  No product request records available yet.
+                </p>
               ) : (
-                <div className="mt-4 divide-y divide-[#F0EEE8]">
-                  {data.orders.map((order) => (
-                    <div key={order.id} className="flex items-center gap-3 py-3">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#EDF1E9] text-xs font-semibold text-[#355E3B]">
-                        #
+                <div className="space-y-3">
+                  {data.topProducts.map((product, index) => (
+                    <div
+                      key={product.product_id}
+                      className="flex items-center gap-3"
+                    >
+                      <span className="w-5 text-xs font-bold text-[#8A713B]">
+                        {index + 1}.
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-semibold text-[#32473A]">
-                          {order.customer_name}
+                      {product.image_url ? (
+                        <img
+                          src={product.image_url}
+                          alt={product.product_name}
+                          className="h-11 w-11 rounded-lg border border-[#E5E0D5] bg-white object-contain"
+                        />
+                      ) : (
+                        <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#F7F5EE] text-lg">
+                          ▣
+                        </div>
+                      )}
+                      <p className="min-w-0 flex-1 truncate text-sm font-semibold text-[#252923]">
+                        {product.product_name}
+                      </p>
+                      <span className="rounded-full bg-[#E5EFE3] px-3 py-1 text-xs font-bold text-[#355E3B]">
+                        {number(product.request_count)} requests
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Panel>
+
+            <Panel
+              title="Collection counters"
+              subtitle="Task workload grouped by assigned counter"
+            >
+              <div className="space-y-4">
+                {data.counters.map((counter) => (
+                  <div
+                    key={counter.name}
+                    className="rounded-xl border border-[#E5E0D5] p-4"
+                  >
+                    <h3 className="mb-3 text-sm font-bold text-[#173B2F]">
+                      {counter.name}
+                    </h3>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="rounded-lg bg-[#F4EBD7] p-2 text-center">
+                        <p className="text-lg font-bold text-[#8A713B]">
+                          {number(counter.pending)}
                         </p>
-                        <p className="mt-1 text-[10px] text-[#8A9187]">
-                          Bill #{order.bill_number} · {formatDate(order.created_at)}
-                        </p>
+                        <p className="text-[10px] text-[#73766E]">Pending</p>
                       </div>
-                      <div className="text-right">
-                        <p className="text-xs font-semibold text-[#243C2E]">
-                          {currency(Number(order.total_amount))}
+                      <div className="rounded-lg bg-[#E5EFE3] p-2 text-center">
+                        <p className="text-lg font-bold text-[#355E3B]">
+                          {number(counter.accepted)}
                         </p>
-                        <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[9px] font-medium capitalize ${statusStyle(order.status)}`}>
-                          {order.status}
+                        <p className="text-[10px] text-[#73766E]">Accepted</p>
+                      </div>
+                      <div className="rounded-lg bg-[#E8F0EA] p-2 text-center">
+                        <p className="text-lg font-bold text-[#355E3B]">
+                          {number(counter.collected)}
+                        </p>
+                        <p className="text-[10px] text-[#73766E]">Collected</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Panel>
+          </section>
+
+          <section className="grid gap-5 xl:grid-cols-2">
+            <Panel
+              title="Recent orders"
+              subtitle="Latest bills generated in PocketMart"
+            >
+              {data.orders.length === 0 ? (
+                <p className="py-8 text-center text-sm text-[#73766E]">
+                  No bills found.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[480px] text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-[#E5E0D5] text-xs text-[#73766E]">
+                        <th className="pb-3 font-semibold">Bill</th>
+                        <th className="pb-3 font-semibold">Customer</th>
+                        <th className="pb-3 font-semibold">Amount</th>
+                        <th className="pb-3 font-semibold">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.orders.map((order) => (
+                        <tr
+                          key={order.id}
+                          className="border-b border-[#F0EDE6] last:border-0"
+                        >
+                          <td className="py-3 font-semibold">
+                            #{order.bill_number}
+                          </td>
+                          <td className="py-3">{order.customer_name}</td>
+                          <td className="py-3">{money(order.total_amount)}</td>
+                          <td className="py-3">
+                            <span className="rounded-full bg-[#F4EBD7] px-2.5 py-1 text-xs font-semibold capitalize text-[#725C2D]">
+                              {order.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Panel>
+
+            <Panel
+              title="Inventory overview"
+              subtitle="Products with the lowest recorded stock"
+              action={
+                <Link
+                  href="/admin/products"
+                  className="text-xs font-semibold text-[#355E3B] hover:underline"
+                >
+                  View products
+                </Link>
+              }
+            >
+              {data.inventory.length === 0 ? (
+                <p className="py-8 text-center text-sm text-[#73766E]">
+                  No inventory records found.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {data.inventory.map((item) => (
+                    <div key={item.product_id}>
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <p className="truncate text-sm font-semibold">
+                          {item.product_name}
+                        </p>
+                        <span className="shrink-0 text-xs font-bold text-[#355E3B]">
+                          {number(item.stock_quantity)} units
                         </span>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
-
-          <div className="mt-5 grid gap-5 xl:grid-cols-2">
-            <section className="rounded-2xl border border-[#E8E4DA] bg-white p-5 shadow-[0_6px_24px_rgba(23,59,47,0.035)] sm:p-6">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-semibold text-[#173B2F]">Stock overview</h2>
-                  <p className="mt-1 text-xs text-[#81897F]">Products with the smallest available quantities</p>
-                </div>
-                <span className="rounded-full bg-[#F5F1E7] px-3 py-1.5 text-[10px] font-semibold text-[#806B43]">
-                  Quantity only
-                </span>
-              </div>
-              <p className="mt-3 text-[11px] leading-5 text-[#81897F]">
-                No low-stock threshold is configured; quantities below are shown without a low-stock status.
-              </p>
-              {data.errors.inventory ? (
-                <DataMessage title="Inventory unavailable" message={data.errors.inventory} />
-              ) : data.inventory.length === 0 ? (
-                <DataMessage title="No inventory records" message="Available stock quantities will appear here." />
-              ) : (
-                <div className="mt-3 divide-y divide-[#F0EEE8]">
-                  {data.inventory.map((item) => (
-                    <div key={item.product_id} className="flex items-center gap-3 py-3">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#F2F0E8] text-[#806B43]">
-                        <NavigationIcon name="inventory" />
-                      </span>
-                      <p className="min-w-0 flex-1 truncate text-xs font-medium text-[#35483B]">
-                        {item.product_name}
-                      </p>
-                      <p className="text-xs font-semibold text-[#243C2E]">
-                        {new Intl.NumberFormat("en-IN").format(Number(item.stock_quantity))}{" "}
-                        <span className="font-normal text-[#899187]">available</span>
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section className="rounded-2xl border border-[#E8E4DA] bg-white p-5 shadow-[0_6px_24px_rgba(23,59,47,0.035)] sm:p-6">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-semibold text-[#173B2F]">Recent staff activity</h2>
-                  <p className="mt-1 text-xs text-[#81897F]">Accepted and completed collection tasks</p>
-                </div>
-                <span className="grid size-9 place-items-center rounded-xl bg-[#EDF1E9] text-[#355E3B]">
-                  <NavigationIcon name="staff" />
-                </span>
-              </div>
-              {data.errors.staffActivity ? (
-                <DataMessage title="Staff activity unavailable" message={data.errors.staffActivity} />
-              ) : data.activities.length === 0 ? (
-                <DataMessage title="No recent staff activity" message="Collection task activity will appear here when staff accept or complete tasks." />
-              ) : (
-                <div className="mt-4 divide-y divide-[#F0EEE8]">
-                  {data.activities.map((activity) => (
-                    <div key={`${activity.id}-${activity.label}`} className="flex items-start gap-3 py-3">
-                      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-[#E9EFE7] text-[10px] font-semibold text-[#355E3B]">
-                        {activity.staff_name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs leading-5 text-[#536055]">
-                          <span className="font-semibold text-[#304539]">{activity.staff_name}</span>{" "}
-                          {activity.label.toLowerCase()}
-                        </p>
-                        <p className="mt-1 text-[10px] text-[#91978E]">{formatDate(activity.at)}</p>
+                      <div className="h-2 overflow-hidden rounded-full bg-[#F0EDE6]">
+                        <div
+                          className={`h-full rounded-full ${
+                            item.stock_quantity <= 5
+                              ? "bg-[#C94B4B]"
+                              : item.stock_quantity <= 20
+                                ? "bg-[#B89A55]"
+                                : "bg-[#78A88A]"
+                          }`}
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              Math.max(3, item.stock_quantity),
+                            )}%`,
+                          }}
+                        />
                       </div>
                     </div>
                   ))}
                 </div>
               )}
-            </section>
-          </div>
+            </Panel>
+          </section>
 
-          <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6E2D8] pt-4 text-[10px] text-[#92978E]">
-            <span>PocketMart Admin · Scan. Select. Collect.</span>
-            <span>Dashboard data is fetched from Supabase</span>
+          <Panel
+            title="Recent staff activity"
+            subtitle="Latest accepted and completed collection tasks"
+          >
+            {data.activities.length === 0 ? (
+              <p className="py-8 text-center text-sm text-[#73766E]">
+                No recent staff activity found.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {data.activities.map((activity) => (
+                  <div
+                    key={activity.id}
+                    className="flex items-start gap-3"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E5EFE3] text-sm text-[#355E3B]">
+                      ✓
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-[#252923]">
+                        {activity.staff_name}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#73766E]">
+                        {activity.label}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-[10px] text-[#73766E]">
+                      {relativeTime(activity.at)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Panel>
+
+          <footer className="pb-3 text-center text-xs text-[#8A8C84]">
+            PocketMart Admin Dashboard
           </footer>
         </div>
       </main>
     </div>
   );
 }
-
-export default AdminDashboard;

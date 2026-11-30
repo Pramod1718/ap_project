@@ -1,10 +1,17 @@
+
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdminAuthorization } from "@/lib/supabase/admin-auth";
 
 type MfaRequest =
   | { action: "factors" }
+  | { action: "enroll" }
   | { action: "challenge"; factorId: string }
+  | {
+      action: "enroll-verify";
+      factorId: string;
+      code: string;
+    }
   | {
       action: "verify";
       factorId: string;
@@ -40,8 +47,8 @@ function parseMfaRequest(value: unknown): MfaRequest | null {
 
   const body = value as Record<string, unknown>;
 
-  if (body.action === "factors") {
-    return { action: "factors" };
+  if (body.action === "factors" || body.action === "enroll") {
+    return { action: body.action };
   }
 
   if (
@@ -51,6 +58,21 @@ function parseMfaRequest(value: unknown): MfaRequest | null {
     body.factorId.length <= 128
   ) {
     return { action: "challenge", factorId: body.factorId };
+  }
+
+  if (
+    body.action === "enroll-verify" &&
+    typeof body.factorId === "string" &&
+    body.factorId.length > 0 &&
+    body.factorId.length <= 128 &&
+    typeof body.code === "string" &&
+    /^[0-9]{6,8}$/.test(body.code)
+  ) {
+    return {
+      action: "enroll-verify",
+      factorId: body.factorId,
+      code: body.code,
+    };
   }
 
   if (
@@ -75,7 +97,9 @@ function parseMfaRequest(value: unknown): MfaRequest | null {
   return null;
 }
 
-async function isAdminPasswordSession(supabase: ServerSupabaseClient) {
+async function isAdminPasswordSession(
+  supabase: ServerSupabaseClient
+) {
   const {
     data: { user },
     error: authError,
@@ -94,7 +118,10 @@ async function isAdminPasswordSession(supabase: ServerSupabaseClient) {
 
 export async function POST(request: NextRequest) {
   if (!hasSameOrigin(request)) {
-    return jsonResponse({ error: "Request could not be verified." }, 403);
+    return jsonResponse(
+      { error: "Request could not be verified." },
+      403
+    );
   }
 
   let requestBody: unknown;
@@ -130,12 +157,97 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const allTotpFactors = factorData.all.filter(
+    (factor) => factor.factor_type === "totp"
+  );
+
   const verifiedTotpFactors = factorData.totp;
 
   if (payload.action === "factors") {
     return jsonResponse({
       factors: verifiedTotpFactors.map(({ id }) => ({ id })),
     });
+  }
+
+  if (payload.action === "enroll") {
+    if (allTotpFactors.length > 0) {
+      return jsonResponse(
+        {
+          error:
+            "An authenticator is already registered or a previous setup is pending. Contact your system owner for assistance.",
+        },
+        409
+      );
+    }
+
+    const { data, error } = await supabase.auth.mfa.enroll({
+      factorType: "totp",
+      friendlyName: "PocketMart Administrator",
+    });
+
+    if (error) {
+      return jsonResponse(
+        { error: "Could not create an authenticator setup." },
+        400
+      );
+    }
+
+    return jsonResponse({
+      factorId: data.id,
+      qrCode: data.totp.qr_code,
+      secret: data.totp.secret,
+    });
+  }
+
+  if (payload.action === "enroll-verify") {
+    const pendingFactor = allTotpFactors.find(
+      (factor) =>
+        factor.id === payload.factorId &&
+        factor.status === "unverified"
+    );
+
+    if (!pendingFactor) {
+      return jsonResponse(
+        { error: "The pending authenticator could not be confirmed." },
+        403
+      );
+    }
+
+    const { data: challengeData, error: challengeError } =
+      await supabase.auth.mfa.challenge({
+        factorId: pendingFactor.id,
+      });
+
+    if (challengeError) {
+      return jsonResponse(
+        { error: "Could not start authenticator verification." },
+        400
+      );
+    }
+
+    const { error: verifyError } = await supabase.auth.mfa.verify({
+      factorId: pendingFactor.id,
+      challengeId: challengeData.id,
+      code: payload.code,
+    });
+
+    if (verifyError) {
+      return jsonResponse(
+        { error: "The authenticator code could not be verified." },
+        400
+      );
+    }
+
+    const authorization = await requireAdminAuthorization(supabase);
+
+    if (!authorization.authorized) {
+      return jsonResponse(
+        { error: "Administrator verification could not be completed." },
+        authorization.status
+      );
+    }
+
+    return jsonResponse({ verified: true });
   }
 
   const selectedFactor = verifiedTotpFactors.find(
