@@ -200,10 +200,13 @@ export default function StaffScannerPage() {
           taskMatchedRef.current = true;
           setFrameState("match");
           const scannerStopped = await stopScanner();
+          const successMessage =
+            verification?.message ||
+            "Barcode matched. Product collected. Payment is due at the collection counter.";
           setMessage(
             scannerStopped
-              ? "MATCH! Product verified successfully."
-              : "MATCH! Product verified successfully. Camera could not be stopped; use Stop Camera to retry."
+              ? successMessage
+              : `${successMessage} Camera could not be stopped; use Stop Camera to retry.`
           );
           setResultType("success");
           await loadTasks();
