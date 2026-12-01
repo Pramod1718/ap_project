@@ -829,33 +829,14 @@ export default function CustomerCartPage() {
                   )}
 
                   <p className="mt-7 text-sm font-semibold uppercase tracking-wider text-[#A68A45]">
-                    Payment options
+                    Payment at collection counter
                   </p>
 
                   <h3 className="mt-2 text-xl font-bold text-[#173B2F]">
-                    How would you like to pay?
+                    Pay once after all products are collected
                   </h3>
 
-                  <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      aria-pressed={paymentChoice === "online"}
-                      onClick={() => setPaymentChoice("online")}
-                      className={`min-h-36 rounded-2xl border p-5 text-left transition ${
-                        paymentChoice === "online"
-                          ? "border-[#355E3B] bg-white ring-2 ring-[#355E3B]/20"
-                          : "border-[#B6A58A]/60 bg-white hover:border-[#355E3B]"
-                      }`}
-                    >
-                      <span className="block font-bold text-[#173B2F]">
-                        Pay Online
-                      </span>
-
-                      <span className="mt-2 block text-sm leading-6 text-gray-600">
-                        Pay using supported online payment methods.
-                      </span>
-                    </button>
-
+                  <div className="mt-6 grid gap-4">
                     <button
                       type="button"
                       aria-pressed={paymentChoice === "collection"}
@@ -875,29 +856,6 @@ export default function CustomerCartPage() {
                       </span>
                     </button>
                   </div>
-
-                  {paymentChoice === "online" && (
-                    <div className="mt-5 space-y-3">
-                      <p className="rounded-xl border border-[#B6A58A]/60 bg-white p-4 text-sm leading-6 text-[#173B2F]">
-                        Pay securely using the payment methods available
-                        through Razorpay.
-                      </p>
-
-                      <button
-                        type="button"
-                        onClick={() => void startOnlinePayment()}
-                        disabled={paymentBusy || verificationPending || !checkoutBill}
-                        data-numeric
-                        className="pm-tabular-nums w-full rounded-full bg-[#355E3B] px-6 py-4 font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {verificationPending
-                          ? "Payment Confirmation Pending"
-                          : paymentBusy
-                            ? "Opening payment..."
-                            : `Pay ${checkoutBill ? formatPrice(checkoutBill.total_amount) : ""}`}
-                      </button>
-                    </div>
-                  )}
 
                   {paymentChoice === "collection" && (
                     <div className="mt-5 space-y-4">
