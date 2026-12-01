@@ -30,56 +30,75 @@ export default function AddProductForm({ departments }: { departments: Departmen
     setForm((current) => ({ ...current, [key]: value }));
 
   useEffect(() => {
+    if (!cameraOpen) return;
+
+    let cancelled = false;
+    let scanner: Html5Qrcode | null = null;
+
+    async function startReader() {
+      try {
+        // The reader element is visible before html5-qrcode measures it.
+        scanner = new Html5Qrcode("admin-product-barcode-reader", {
+          formatsToSupport: [
+            Html5QrcodeSupportedFormats.EAN_13,
+            Html5QrcodeSupportedFormats.EAN_8,
+            Html5QrcodeSupportedFormats.UPC_A,
+            Html5QrcodeSupportedFormats.UPC_E,
+            Html5QrcodeSupportedFormats.CODE_128,
+            Html5QrcodeSupportedFormats.CODE_39,
+            Html5QrcodeSupportedFormats.QR_CODE,
+          ],
+          verbose: false,
+        });
+        scannerRef.current = scanner;
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 260, height: 120 } },
+          (decoded) => {
+            if (cancelled) return;
+            update("manufacturer_barcode", decoded);
+            setIsError(false);
+            setMessage(`Barcode read successfully: ${decoded}`);
+            setCameraOpen(false);
+          },
+          () => undefined,
+        );
+        if (cancelled && scanner.isScanning) await scanner.stop();
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Admin barcode camera error:", error);
+          setCameraOpen(false);
+          setIsError(true);
+          setMessage("Camera could not start. Allow camera permission or enter the barcode manually.");
+        }
+      }
+    }
+
+    void startReader();
+
     return () => {
-      const scanner = scannerRef.current;
-      if (scanner?.isScanning) void scanner.stop().catch(() => undefined);
-      scannerRef.current = null;
+      cancelled = true;
+      const activeScanner = scanner;
+      if (activeScanner) {
+        void (async () => {
+          try {
+            if (activeScanner.isScanning) await activeScanner.stop();
+            await activeScanner.clear();
+          } catch {}
+          if (scannerRef.current === activeScanner) scannerRef.current = null;
+        })();
+      }
     };
-  }, []);
+  }, [cameraOpen]);
 
   async function stopBarcodeCamera() {
-    const scanner = scannerRef.current;
-    if (scanner) {
-      try { if (scanner.isScanning) await scanner.stop(); await scanner.clear(); } catch {}
-      scannerRef.current = null;
-    }
     setCameraOpen(false);
   }
 
-  async function startBarcodeCamera() {
-    if (scannerRef.current) return;
+  function startBarcodeCamera() {
     setMessage("");
-    try {
-      const scanner = new Html5Qrcode("admin-product-barcode-reader", {
-        formatsToSupport: [
-          Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.EAN_8,
-          Html5QrcodeSupportedFormats.UPC_A,
-          Html5QrcodeSupportedFormats.UPC_E,
-          Html5QrcodeSupportedFormats.CODE_128,
-          Html5QrcodeSupportedFormats.CODE_39,
-          Html5QrcodeSupportedFormats.QR_CODE,
-        ],
-        verbose: false,
-      });
-      scannerRef.current = scanner;
-      setCameraOpen(true);
-      await scanner.start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 260, height: 120 } },
-        (decoded) => {
-          update("manufacturer_barcode", decoded);
-          setMessage("Manufacturer barcode scanned.");
-          void stopBarcodeCamera();
-        },
-        () => undefined,
-      );
-    } catch (error) {
-      console.error("Admin barcode camera error:", error);
-      await stopBarcodeCamera();
-      setIsError(true);
-      setMessage("Camera could not start. Allow camera permission or enter the barcode manually.");
-    }
+    setIsError(false);
+    setCameraOpen(true);
   }
 
   const startNumber = Number(/(\d+)$/.exec(form.barcode_start)?.[1] ?? NaN);
