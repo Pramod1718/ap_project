@@ -11,6 +11,16 @@ import { StaffDashboardSkeleton } from "@/components/ui/skeleton";
 type TaskStatus = "pending" | "accepted" | "collected" | "cancelled";
 type CollectionCounter = "Counter 1" | "Counter 2" | "Counter 3";
 type CounterFeedback = { type: "success" | "error"; text: string };
+type CounterBill = {
+  bill_id: string;
+  bill_number: number;
+  customer_name: string;
+  total_amount: number;
+  currency: string;
+  created_at: string;
+  item_count: number;
+  collection_counters: string[] | null;
+};
 
 type StaffTask = {
   id: string;
@@ -59,6 +69,10 @@ export default function StaffDashboard() {
   const router = useRouter();
 
   const [tasks, setTasks] = useState<StaffTask[]>([]);
+  const [counterBills, setCounterBills] = useState<CounterBill[]>([]);
+  const [counterBillsLoading, setCounterBillsLoading] = useState(false);
+  const [counterPaymentBillId, setCounterPaymentBillId] = useState<string | null>(null);
+  const [counterPaymentFeedback, setCounterPaymentFeedback] = useState("");
   const [customers, setCustomers] = useState<
     Record<string, string>
   >({});
@@ -557,6 +571,46 @@ export default function StaffDashboard() {
     );
   };
 
+  const loadCounterBills = useCallback(async () => {
+    setCounterBillsLoading(true);
+    const { data, error: queueError } = await supabase.rpc("get_counter_payment_queue");
+    if (queueError) {
+      console.error("Counter payment queue error:", queueError);
+      setCounterPaymentFeedback("Could not load the counter payment queue. Refresh and try again.");
+      setCounterBills([]);
+    } else {
+      setCounterBills((data || []) as CounterBill[]);
+      setCounterPaymentFeedback("");
+    }
+    setCounterBillsLoading(false);
+  }, [supabase]);
+
+  useEffect(() => {
+    if (staffId) void loadCounterBills();
+  }, [staffId, loadCounterBills]);
+
+  async function confirmCounterPayment(bill: CounterBill, method: "cash" | "upi") {
+    if (counterPaymentBillId) return;
+    setCounterPaymentBillId(bill.bill_id);
+    setCounterPaymentFeedback("");
+    const { data, error: paymentError } = await supabase.rpc("confirm_counter_payment", {
+      p_bill_id: bill.bill_id,
+      p_payment_method: method,
+      p_counter_reference: null,
+    });
+    if (paymentError) {
+      setCounterPaymentFeedback(paymentError.message || "Payment confirmation failed.");
+    } else {
+      const result = Array.isArray(data) ? data[0] : data;
+      setCounterPaymentFeedback(
+        `Bill #${bill.bill_number} paid successfully by ${method.toUpperCase()}. Amount: ${bill.currency || "INR"} ${Number(bill.total_amount).toFixed(2)}.`
+      );
+      await loadCounterBills();
+      await loadDashboard(false);
+    }
+    setCounterPaymentBillId(null);
+  }
+
   async function acceptTask(taskId: string) {
     setAcceptingId(taskId);
     setError("");
@@ -812,6 +866,48 @@ export default function StaffDashboard() {
           >
             Refresh queue
           </button>
+        </section>
+
+        <section className="mb-6 rounded-2xl border border-[#B6A58A] bg-white p-5 shadow-sm">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#A68A45]">Payment desk</p>
+              <h2 className="mt-1 text-xl font-bold text-[#173B2F]">Ready for counter payment</h2>
+              <p className="mt-1 text-sm text-gray-600">Only bills with every product collected appear here.</p>
+            </div>
+            <button type="button" onClick={() => void loadCounterBills()} disabled={counterBillsLoading} className="rounded-xl border border-[#B6A58A] px-4 py-2 text-sm font-semibold text-[#173B2F] disabled:opacity-60">
+              {counterBillsLoading ? "Refreshing..." : "Refresh payments"}
+            </button>
+          </div>
+          {counterPaymentFeedback && <p role="status" className="mb-3 rounded-lg bg-[#F7F5EE] p-3 text-sm text-[#173B2F]">{counterPaymentFeedback}</p>}
+          {counterBillsLoading ? (
+            <p className="text-sm text-gray-600">Loading ready bills...</p>
+          ) : counterBills.length === 0 ? (
+            <p className="rounded-xl bg-[#F7F5EE] p-4 text-sm text-gray-600">No bills are ready for payment. Products must be scanned and collected first.</p>
+          ) : (
+            <div className="space-y-3">
+              {counterBills.map((bill) => (
+                <article key={bill.bill_id} className="rounded-xl border border-[#B6A58A]/60 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="font-bold text-[#173B2F]">Bill #{bill.bill_number}</p>
+                      <p className="text-sm text-gray-600">{bill.customer_name} · {bill.item_count} item(s)</p>
+                      <p className="mt-1 text-lg font-bold text-[#355E3B]">{bill.currency || "INR"} {Number(bill.total_amount).toFixed(2)}</p>
+                      <p className="text-xs text-gray-500">{(bill.collection_counters || []).join(", ") || "Counter not specified"}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={() => void confirmCounterPayment(bill, "cash")} disabled={counterPaymentBillId !== null} className="rounded-lg bg-[#355E3B] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                        {counterPaymentBillId === bill.bill_id ? "Confirming..." : "Cash received"}
+                      </button>
+                      <button type="button" onClick={() => void confirmCounterPayment(bill, "upi")} disabled={counterPaymentBillId !== null} className="rounded-lg border border-[#355E3B] px-4 py-2 text-sm font-semibold text-[#355E3B] disabled:opacity-50">
+                        Confirm UPI
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
 
         {(error || message) && (
