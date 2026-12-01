@@ -1,8 +1,9 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 
 const initialForm = {
   name: "",
@@ -60,6 +61,67 @@ export default function AddProductForm() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const scannerRef = useRef<Html5Qrcode | null>(null);
+
+  useEffect(() => {
+    if (!cameraOpen) return;
+    let cancelled = false;
+    let scanner: Html5Qrcode | null = null;
+
+    async function startReader() {
+      try {
+        scanner = new Html5Qrcode("admin-product-barcode-reader", {
+          formatsToSupport: [
+            Html5QrcodeSupportedFormats.EAN_13,
+            Html5QrcodeSupportedFormats.EAN_8,
+            Html5QrcodeSupportedFormats.UPC_A,
+            Html5QrcodeSupportedFormats.UPC_E,
+            Html5QrcodeSupportedFormats.CODE_128,
+            Html5QrcodeSupportedFormats.CODE_39,
+            Html5QrcodeSupportedFormats.QR_CODE,
+          ],
+          verbose: false,
+        });
+        scannerRef.current = scanner;
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 260, height: 120 } },
+          (decoded) => {
+            if (cancelled) return;
+            updateField("barcode", decoded);
+            setIsError(false);
+            setMessage(`Barcode read successfully: ${decoded}`);
+            setCameraOpen(false);
+          },
+          () => undefined,
+        );
+        if (cancelled && scanner.isScanning) await scanner.stop();
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Admin barcode camera error:", error);
+          setCameraOpen(false);
+          setIsError(true);
+          setMessage("Camera could not start. Allow camera permission or enter the barcode manually.");
+        }
+      }
+    }
+
+    void startReader();
+    return () => {
+      cancelled = true;
+      const activeScanner = scanner;
+      if (activeScanner) {
+        void (async () => {
+          try {
+            if (activeScanner.isScanning) await activeScanner.stop();
+            await activeScanner.clear();
+          } catch {}
+          if (scannerRef.current === activeScanner) scannerRef.current = null;
+        })();
+      }
+    };
+  }, [cameraOpen]);
 
   function updateField(
     field: keyof typeof initialForm,
@@ -148,6 +210,26 @@ export default function AddProductForm() {
               onChange={(event) => updateField(field.name, event.target.value)}
               className="pm-field-control disabled:cursor-not-allowed disabled:opacity-60"
             />
+            {field.name === "barcode" && (
+              <div className="mt-3">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => {
+                    setMessage("");
+                    setIsError(false);
+                    setCameraOpen((open) => !open);
+                  }}
+                  className="rounded-lg bg-[#355E3B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#173B2F] disabled:opacity-60"
+                >
+                  {cameraOpen ? "Stop barcode reader" : "Open barcode reader"}
+                </button>
+                <div className={`mt-3 overflow-hidden rounded-xl border border-[#B6A58A] ${cameraOpen ? "block" : "hidden"}`}>
+                  <div id="admin-product-barcode-reader" className="w-full" />
+                </div>
+                <p className="mt-2 text-xs text-[#81897F]">Scan the product barcode. The decoded value will be entered into the barcode field above.</p>
+              </div>
+            )}
             {field.help && (
               <p id="product-barcode-help" className="pm-field-help">
                 {field.help}
