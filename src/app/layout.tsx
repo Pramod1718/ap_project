@@ -1,6 +1,6 @@
 
 import type { Metadata, Viewport } from "next";
-import { Manrope } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { CommandMenu } from "@/components/ui/command-menu";
 import { MotionProvider } from "@/components/ui/motion-provider";
 import "./globals.css";
@@ -11,7 +11,7 @@ import "lenis/dist/lenis.css";
 import CookieConsent from "@/components/privacy/cookie-consent";
 import { siteUrl } from "@/lib/site";
 
-const manrope = Manrope({
+const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-manrope-sans",
   subsets: ["latin"],
 });
@@ -63,7 +63,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${manrope.variable} h-full antialiased`}
+      className={`${plusJakartaSans.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <MotionProvider />
