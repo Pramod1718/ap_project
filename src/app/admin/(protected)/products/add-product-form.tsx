@@ -1,265 +1,207 @@
-
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
+
+type Department = { id: string; name: string };
 
 const initialForm = {
-  name: "",
-  barcode: "",
-  brand: "",
-  description: "",
-  image_url: "",
-  unit: "",
-  price: "",
-  stock_quantity: "0",
-  gst_rate: "",
-  hsn_code: "",
-  gst_category: "",
+  name: "", brand: "", category: "", department_id: "",
+  barcode_start: "PM0001", barcode_end: "PM0050",
+  manufacturer_barcode: "", description: "", image_url: "", unit: "",
+  price: "", gst_rate: "", hsn_code: "", gst_category: "",
 };
 
-type ProductField = {
-  name: keyof typeof initialForm;
-  label: string;
-  required?: boolean;
-  type?: "text" | "number";
-  step?: string;
-  placeholder?: string;
-  help?: string;
-};
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="block"><span className="pm-field-label">{label}</span>{children}</label>;
+}
 
-const productFields: ProductField[] = [
-  { name: "name", label: "Product name", required: true, placeholder: "e.g. Whole wheat bread" },
-  {
-    name: "barcode",
-    label: "Barcode",
-    required: true,
-    placeholder: "Enter the barcode as printed",
-    help: "Enter the full code shown on the product packaging.",
-  },
-  { name: "brand", label: "Brand", placeholder: "Optional" },
-  { name: "unit", label: "Unit", placeholder: "e.g. 500 g or 1 L" },
-];
-
-const inventoryFields: ProductField[] = [
-  { name: "price", label: "Price (₹)", type: "number", required: true, step: "0.01", placeholder: "0.00" },
-  { name: "stock_quantity", label: "Opening stock", type: "number", required: true, step: "1", placeholder: "0" },
-];
-
-const extraFields: ProductField[] = [
-  { name: "gst_rate", label: "GST rate (%)", type: "number", step: "0.01", placeholder: "e.g. 5" },
-  { name: "hsn_code", label: "HSN code", placeholder: "Optional" },
-  { name: "gst_category", label: "GST category", placeholder: "Optional" },
-  { name: "image_url", label: "Product image URL", placeholder: "https://..." },
-];
-
-export default function AddProductForm() {
+export default function AddProductForm({ departments }: { departments: Department[] }) {
   const router = useRouter();
-
+  const scannerRef = useRef<Html5Qrcode | null>(null);
   const [form, setForm] = useState(initialForm);
   const [saving, setSaving] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
 
-  function updateField(
-    field: keyof typeof initialForm,
-    value: string
-  ) {
-    setForm((previous) => ({
-      ...previous,
-      [field]: value,
-    }));
+  const update = (key: keyof typeof initialForm, value: string) =>
+    setForm((current) => ({ ...current, [key]: value }));
+
+  useEffect(() => {
+    return () => {
+      const scanner = scannerRef.current;
+      if (scanner?.isScanning) void scanner.stop().catch(() => undefined);
+      scannerRef.current = null;
+    };
+  }, []);
+
+  async function stopBarcodeCamera() {
+    const scanner = scannerRef.current;
+    if (scanner) {
+      try { if (scanner.isScanning) await scanner.stop(); await scanner.clear(); } catch {}
+      scannerRef.current = null;
+    }
+    setCameraOpen(false);
   }
 
-  async function handleSubmit(
-    event: React.FormEvent<HTMLFormElement>
-  ) {
-    event.preventDefault();
+  async function startBarcodeCamera() {
+    if (scannerRef.current) return;
+    setMessage("");
+    try {
+      const scanner = new Html5Qrcode("admin-product-barcode-reader", {
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.QR_CODE,
+        ],
+        verbose: false,
+      });
+      scannerRef.current = scanner;
+      setCameraOpen(true);
+      await scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 260, height: 120 } },
+        (decoded) => {
+          update("manufacturer_barcode", decoded);
+          setMessage("Manufacturer barcode scanned.");
+          void stopBarcodeCamera();
+        },
+        () => undefined,
+      );
+    } catch (error) {
+      console.error("Admin barcode camera error:", error);
+      await stopBarcodeCamera();
+      setIsError(true);
+      setMessage("Camera could not start. Allow camera permission or enter the barcode manually.");
+    }
+  }
 
+  const startNumber = Number(/(\d+)$/.exec(form.barcode_start)?.[1] ?? NaN);
+  const endNumber = Number(/(\d+)$/.exec(form.barcode_end)?.[1] ?? NaN);
+  const prefixStart = /^(.*?)(\d+)$/.exec(form.barcode_start);
+  const prefixEnd = /^(.*?)(\d+)$/.exec(form.barcode_end);
+  const validRange = Boolean(
+    prefixStart && prefixEnd && prefixStart[1] === prefixEnd[1] &&
+    prefixStart[2].length === prefixEnd[2].length &&
+    Number.isInteger(startNumber) && endNumber >= startNumber &&
+    endNumber - startNumber < 1000
+  );
+  const itemCount = validRange ? endNumber - startNumber + 1 : 0;
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!validRange) {
+      setIsError(true);
+      setMessage("Enter a valid range, for example PM0001 to PM0050 (maximum 1000 items).");
+      return;
+    }
     setSaving(true);
     setMessage("");
     setIsError(false);
-
     try {
       const response = await fetch("/api/admin/products", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
-
       const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.error || "Could not save product.");
-      }
-
-      setMessage("Product and opening stock added successfully.");
-      setForm(initialForm);
+      if (!response.ok) throw new Error(result.error || "Could not save products.");
+      setMessage(result.message || "Products added successfully.");
+      setForm({ ...initialForm, department_id: form.department_id });
       router.refresh();
     } catch (error) {
       setIsError(true);
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong."
-      );
+      setMessage(error instanceof Error ? error.message : "Something went wrong.");
     } finally {
       setSaving(false);
     }
   }
 
+  const control = "pm-field-control";
   return (
-    <section className="rounded-2xl border border-[#E8E4DA] bg-white p-6 shadow-sm">
-      <h2 className="text-xl font-semibold text-[#173B2F]">
-        Add New Product
-      </h2>
+    <section className="rounded-2xl border border-[#E8E4DA] bg-white p-5 shadow-sm sm:p-6">
+      <div className="mb-5">
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#A68A45]">Inventory setup</p>
+        <h2 className="mt-1 text-xl font-bold text-[#173B2F]">Add individually barcoded product</h2>
+        <p className="mt-1 text-sm text-[#81897F]">Enter product details once. PocketMart creates one inventory record for every barcode in the range.</p>
+      </div>
 
-      <p className="mt-2 text-sm text-[#81897F]">
-        Enter product details and its opening inventory quantity.
-      </p>
+      <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
+        <Field label="Section">
+          <select required value={form.department_id} onChange={(e) => update("department_id", e.target.value)} className={control}>
+            <option value="">Choose a section</option>
+            {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+          </select>
+        </Field>
+        <Field label="Category">
+          <input required value={form.category} onChange={(e) => update("category", e.target.value)} placeholder="e.g. Peanut Butter" className={control}/>
+        </Field>
+        <Field label="Product name">
+          <input required value={form.name} onChange={(e) => update("name", e.target.value)} placeholder="e.g. Classic Peanut Butter" className={control}/>
+        </Field>
+        <Field label="Brand">
+          <input value={form.brand} onChange={(e) => update("brand", e.target.value)} placeholder="e.g. Pintola" className={control}/>
+        </Field>
+        <Field label="Pack size">
+          <input value={form.unit} onChange={(e) => update("unit", e.target.value)} placeholder="e.g. 1 kg" className={control}/>
+        </Field>
+        <Field label="Price per item (₹)">
+          <input required type="number" min="0" step="0.01" value={form.price} onChange={(e) => update("price", e.target.value)} placeholder="e.g. 399" className={control}/>
+        </Field>
 
-      <form
-        className="mt-6 grid gap-x-5 gap-y-4 sm:grid-cols-2"
-        onSubmit={handleSubmit}
-      >
-        <h3 className="text-sm font-semibold text-[#355E3B] sm:col-span-2">
-          Product details
-        </h3>
-        {productFields.map((field) => (
-          <div key={field.name}>
-            <label htmlFor={`product-${field.name}`} className="pm-field-label">
-              {field.label}
-              {field.required && <span aria-hidden="true"> *</span>}
-            </label>
-            <input
-              id={`product-${field.name}`}
-              name={field.name}
-              type={field.type ?? "text"}
-              inputMode={field.type === "number" ? "decimal" : undefined}
-              required={field.required}
-              min={field.type === "number" ? "0" : undefined}
-              step={field.step}
-              value={form[field.name]}
-              placeholder={field.placeholder}
-              aria-describedby={field.name === "barcode" ? "product-barcode-help" : undefined}
-              disabled={saving}
-              onChange={(event) => updateField(field.name, event.target.value)}
-              className="pm-field-control disabled:cursor-not-allowed disabled:opacity-60"
-            />
-            {field.help && (
-              <p id="product-barcode-help" className="pm-field-help">
-                {field.help}
-              </p>
-            )}
+        <div className="sm:col-span-2 rounded-xl border border-[#E8E4DA] bg-[#FBFAF7] p-4">
+          <h3 className="text-sm font-bold text-[#173B2F]">Unique barcode range</h3>
+          <p className="mt-1 text-xs text-[#73766E]">Choose the first and last internal barcode. Each item receives one unique code.</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Field label="First barcode">
+              <input required value={form.barcode_start} onChange={(e) => update("barcode_start", e.target.value.toUpperCase())} placeholder="PM0001" className={control}/>
+            </Field>
+            <Field label="Last barcode">
+              <input required value={form.barcode_end} onChange={(e) => update("barcode_end", e.target.value.toUpperCase())} placeholder="PM0050" className={control}/>
+            </Field>
           </div>
-        ))}
-
-        <h3 className="pt-2 text-sm font-semibold text-[#355E3B] sm:col-span-2">
-          Price and stock
-        </h3>
-        {inventoryFields.map((field) => (
-          <div key={field.name}>
-            <label htmlFor={`product-${field.name}`} className="pm-field-label">
-              {field.label}
-              {field.required && <span aria-hidden="true"> *</span>}
-            </label>
-            <input
-              id={`product-${field.name}`}
-              name={field.name}
-              type={field.type ?? "text"}
-              inputMode="decimal"
-              required={field.required}
-              min="0"
-              step={field.step}
-              value={form[field.name]}
-              placeholder={field.placeholder}
-              disabled={saving}
-              onChange={(event) => updateField(field.name, event.target.value)}
-              className="pm-field-control disabled:cursor-not-allowed disabled:opacity-60"
-            />
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#EAF1E8] px-3 py-3">
+            <span className="text-sm font-semibold text-[#355E3B]">Automatic opening stock</span>
+            <strong className="text-lg text-[#173B2F]">{itemCount} units</strong>
           </div>
-        ))}
+          {!validRange && <p className="mt-2 text-xs text-red-700">Use the same prefix and number length, such as PM0001 to PM0050.</p>}
+        </div>
 
-        <details className="rounded-xl border border-[#E8E4DA] bg-[#FBFAF7] p-4 sm:col-span-2">
-          <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold text-[#355E3B] focus-visible:outline-offset-2">
-            Optional product information
-          </summary>
-          <div className="mt-4 grid gap-x-5 gap-y-4 sm:grid-cols-2">
-            {extraFields.map((field) => (
-              <div key={field.name}>
-                <label htmlFor={`product-${field.name}`} className="pm-field-label">
-                  {field.label}
-                </label>
-                <input
-                  id={`product-${field.name}`}
-                  name={field.name}
-                  type={field.type ?? "text"}
-                  inputMode={field.type === "number" ? "decimal" : undefined}
-                  min={field.type === "number" ? "0" : undefined}
-                  max={field.name === "gst_rate" ? "100" : undefined}
-                  step={field.step}
-                  value={form[field.name]}
-                  placeholder={field.placeholder}
-                  disabled={saving}
-                  onChange={(event) => updateField(field.name, event.target.value)}
-                  className="pm-field-control disabled:cursor-not-allowed disabled:opacity-60"
-                />
-              </div>
-            ))}
-            <div className="sm:col-span-2">
-              <label htmlFor="product-description" className="pm-field-label">
-                Description
-              </label>
-              <textarea
-                id="product-description"
-                name="description"
-                rows={3}
-                value={form.description}
-                disabled={saving}
-                onChange={(event) => updateField("description", event.target.value)}
-                className="pm-field-control min-h-24 disabled:cursor-not-allowed disabled:opacity-60"
-                placeholder="Add a short product description"
-              />
+        <div className="sm:col-span-2 rounded-xl border border-[#E8E4DA] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-[#173B2F]">Manufacturer barcode (optional)</h3>
+              <p className="mt-1 text-xs text-[#73766E]">Use the camera to read the barcode printed on the original packaging.</p>
             </div>
+            <button type="button" onClick={() => cameraOpen ? void stopBarcodeCamera() : void startBarcodeCamera()} className="rounded-lg bg-[#355E3B] px-4 py-2 text-sm font-semibold text-white">
+              {cameraOpen ? "Stop camera" : "Open barcode reader"}
+            </button>
+          </div>
+          <input value={form.manufacturer_barcode} onChange={(e) => update("manufacturer_barcode", e.target.value)} placeholder="Scan or type the manufacturer's barcode" className={`${control} mt-3`}/>
+          {cameraOpen && <div className="mt-3 overflow-hidden rounded-lg border border-[#B6A58A]"><div id="admin-product-barcode-reader" className="w-full"/></div>}
+        </div>
+
+        <details className="sm:col-span-2 rounded-xl border border-[#E8E4DA] bg-[#FBFAF7] p-4">
+          <summary className="cursor-pointer text-sm font-semibold text-[#355E3B]">Optional product information</summary>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <Field label="GST rate (%)"><input type="number" min="0" max="100" step="0.01" value={form.gst_rate} onChange={(e) => update("gst_rate", e.target.value)} className={control}/></Field>
+            <Field label="HSN code"><input value={form.hsn_code} onChange={(e) => update("hsn_code", e.target.value)} className={control}/></Field>
+            <Field label="GST category"><input value={form.gst_category} onChange={(e) => update("gst_category", e.target.value)} className={control}/></Field>
+            <Field label="Image URL"><input type="url" value={form.image_url} onChange={(e) => update("image_url", e.target.value)} placeholder="https://" className={control}/></Field>
+            <Field label="Description"><textarea rows={2} value={form.description} onChange={(e) => update("description", e.target.value)} className={control}/></Field>
           </div>
         </details>
 
-        {message && (
-          <div
-            role="status"
-            className={`rounded-xl p-3 text-sm sm:col-span-2 ${
-              isError
-                ? "border border-[#E8C5BD] bg-[#FFF1ED] text-[#7E3327]"
-                : "border border-[#BDD2BE] bg-[#EDF5ED] text-[#265335]"
-            }`}
-          >
-            {message}
-          </div>
-        )}
-
-        <div className="flex flex-wrap gap-3 sm:col-span-2">
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-semibold text-white hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {saving ? "Saving..." : "Save product"}
-          </button>
-
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => {
-              setForm(initialForm);
-              setMessage("");
-              setIsError(false);
-            }}
-            className="rounded-xl border border-[#DCD8CC] px-6 py-3 text-sm font-semibold text-[#536055] disabled:opacity-60"
-          >
-            Clear form
-          </button>
+        {message && <div role="status" className={`sm:col-span-2 rounded-xl border p-3 text-sm ${isError ? "border-red-200 bg-red-50 text-red-700" : "border-green-200 bg-green-50 text-green-800"}`}>{message}</div>}
+        <div className="sm:col-span-2 flex flex-wrap gap-3">
+          <button type="submit" disabled={saving || !validRange} className="rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-bold text-white hover:bg-[#173B2F] disabled:opacity-50">{saving ? "Saving items..." : `Add ${itemCount} individually barcoded items`}</button>
+          <button type="button" disabled={saving} onClick={() => { setForm({ ...initialForm, department_id: form.department_id }); setMessage(""); }} className="rounded-xl border border-[#DCD8CC] px-5 py-3 text-sm font-semibold text-[#536055]">Clear</button>
         </div>
       </form>
     </section>
