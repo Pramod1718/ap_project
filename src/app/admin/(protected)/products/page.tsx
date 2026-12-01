@@ -30,6 +30,7 @@ async function ProductsContent() {
   const [
     { data: products, error: productsError },
     { data: inventory, error: inventoryError },
+    { data: departments, error: departmentsError },
   ] = await Promise.all([
     supabase
       .from("products")
@@ -41,9 +42,10 @@ async function ProductsContent() {
     supabase
       .from("inventory")
       .select("product_id, stock_quantity"),
+    supabase.from("departments").select("id, name").order("name"),
   ]);
 
-  const error = productsError || inventoryError;
+  const error = productsError || inventoryError || departmentsError;
 
   const stockMap = new Map(
     (inventory ?? []).map((item) => [
@@ -87,7 +89,7 @@ async function ProductsContent() {
         </header>
 
         <div className="mb-8">
-          <AddProductForm />
+          <AddProductForm departments={departments ?? []} />
         </div>
 
         {error ? (
