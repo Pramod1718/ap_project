@@ -867,7 +867,7 @@ export default function CustomerCartPage() {
                       }`}
                     >
                       <span className="block font-bold text-[#173B2F]">
-                        Pay at Collection Counter
+                        Pay at Counter
                       </span>
 
                       <span className="mt-2 block text-sm leading-6 text-gray-600">
@@ -900,12 +900,24 @@ export default function CustomerCartPage() {
                   )}
 
                   {paymentChoice === "collection" && (
-                    <p
-                      role="status"
-                      className="mt-5 rounded-xl border border-[#B6A58A]/60 bg-white p-4 text-sm leading-6 text-[#173B2F]"
-                    >
-                      Payment-at-counter recording is not connected yet.
-                    </p>
+                    <div className="mt-5 space-y-4">
+                      <div
+                        role="status"
+                        className="rounded-xl border border-[#B6A58A]/60 bg-white p-4 text-sm leading-6 text-[#173B2F]"
+                      >
+                        Your bill will remain pending while staff collect and
+                        verify every product. Pay the full bill once at the
+                        collection counter using cash or UPI. Products are
+                        handed over after the counter confirms payment.
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => router.replace("/customer/dashboard")}
+                        className="w-full rounded-full bg-[#355E3B] px-6 py-4 font-semibold text-white transition hover:bg-[#173B2F]"
+                      >
+                        Continue to Order Tracking
+                      </button>
+                    </div>
                   )}
 
                   {paymentMessage && (
