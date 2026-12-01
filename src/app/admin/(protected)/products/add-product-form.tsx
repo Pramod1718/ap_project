@@ -184,7 +184,7 @@ export default function AddProductForm({ departments }: { departments: Departmen
             </button>
           </div>
           <input value={form.manufacturer_barcode} onChange={(e) => update("manufacturer_barcode", e.target.value)} placeholder="Scan or type the manufacturer's barcode" className={`${control} mt-3`}/>
-          {cameraOpen && <div className="mt-3 overflow-hidden rounded-lg border border-[#B6A58A]"><div id="admin-product-barcode-reader" className="w-full"/></div>}
+          <div className={`mt-3 overflow-hidden rounded-lg border border-[#B6A58A] ${cameraOpen ? "block" : "hidden"}`}><div id="admin-product-barcode-reader" className="w-full"/></div>
         </div>
 
         <details className="sm:col-span-2 rounded-xl border border-[#E8E4DA] bg-[#FBFAF7] p-4">
