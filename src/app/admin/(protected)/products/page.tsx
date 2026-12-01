@@ -2,6 +2,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import ProductTable from "./product-table";
 import AddProductForm from "./add-product-form";
 
@@ -117,13 +118,7 @@ async function ProductsContent() {
 export default function ProductsPage() {
   return (
     <Suspense
-      fallback={
-        <main className="min-h-screen bg-[#F7F5EE] p-8">
-          <p className="text-sm text-[#536055]">
-            Loading products...
-          </p>
-        </main>
-      }
+      fallback={<TableSkeleton label="Loading product catalogue" />}
     >
       <ProductsContent />
     </Suspense>

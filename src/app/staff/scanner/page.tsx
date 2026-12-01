@@ -8,6 +8,7 @@ import {
   Html5QrcodeSupportedFormats,
 } from "html5-qrcode";
 import { createClient } from "@/lib/supabase/client";
+import { StaffTaskListSkeleton } from "@/components/ui/skeleton";
 
 type StaffTask = {
   id: string;
@@ -458,7 +459,7 @@ export default function StaffScannerPage() {
             </div>
 
             {loading ? (
-              <p className="py-8 text-center">Loading products...</p>
+              <StaffTaskListSkeleton />
             ) : tasks.length === 0 ? (
               <p className="rounded-xl bg-[#F7F5EE] p-5 text-center">
                 No accepted products yet. Accept a task from your staff

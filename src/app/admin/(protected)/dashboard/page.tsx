@@ -2,6 +2,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { AdminDashboardSkeleton } from "@/components/ui/skeleton";
 import AdminDashboard, {
   type ActivityDay,
   type ActivityItem,
@@ -296,25 +297,7 @@ async function loadDashboardTasks(
 }
 
 function DashboardLoading() {
-  return (
-    <div className="min-h-screen bg-[#F7F5EE] p-8">
-      <div className="mx-auto max-w-7xl animate-pulse space-y-6">
-        <div className="h-16 rounded-xl bg-[#E5E0D5]" />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, index) => (
-            <div
-              key={index}
-              className="h-32 rounded-2xl bg-[#E5E0D5]"
-            />
-          ))}
-        </div>
-        <div className="grid gap-5 xl:grid-cols-2">
-          <div className="h-72 rounded-2xl bg-[#E5E0D5]" />
-          <div className="h-72 rounded-2xl bg-[#E5E0D5]" />
-        </div>
-      </div>
-    </div>
-  );
+  return <AdminDashboardSkeleton />;
 }
 
 async function DashboardContent() {

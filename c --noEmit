@@ -1,0 +1,6 @@
+warning: in the working copy of 'src/app/admin/(protected)/products/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/app/customer/dashboard/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/app/customer/scan/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/app/globals.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/app/layout.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/app/staff/scanner/page.tsx', LF will be replaced by CRLF the next time Git touches it

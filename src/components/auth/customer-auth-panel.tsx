@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { trackPocketMartEvent } from "@/lib/analytics";
@@ -10,6 +10,8 @@ import AuthPageShell, {
 } from "@/components/auth/auth-page-shell";
 
 type AuthMode = "login" | "signup";
+
+const AUTH_PAGE_TURN_MS = 760;
 
 function EyeIcon({ hidden }: { hidden: boolean }) {
   return (
@@ -46,7 +48,11 @@ function EyeIcon({ hidden }: { hidden: boolean }) {
 export default function CustomerAuthPanel() {
   const router = useRouter();
   const pathname = usePathname();
-  const mode: AuthMode = pathname === "/signup" ? "signup" : "login";
+  const [mode, setMode] = useState<AuthMode>(
+    pathname === "/signup" ? "signup" : "login",
+  );
+  const [peelingTo, setPeelingTo] = useState<AuthMode | null>(null);
+  const switchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -67,6 +73,52 @@ export default function CustomerAuthPanel() {
   const [isCreatingAccount, setIsCreatingAccount] = useState(false);
   const [signupError, setSignupError] = useState("");
   const [signupSuccess, setSignupSuccess] = useState("");
+
+  useEffect(() => {
+    function syncModeFromHistory() {
+      if (switchTimer.current) {
+        clearTimeout(switchTimer.current);
+        switchTimer.current = null;
+      }
+
+      setMode(window.location.pathname === "/signup" ? "signup" : "login");
+      setPeelingTo(null);
+    }
+
+    window.addEventListener("popstate", syncModeFromHistory);
+    return () => window.removeEventListener("popstate", syncModeFromHistory);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (switchTimer.current) clearTimeout(switchTimer.current);
+    },
+    [],
+  );
+
+  function switchAuthMode(nextMode: AuthMode) {
+    if (
+      nextMode === mode ||
+      switchTimer.current ||
+      isSubmitting ||
+      isCreatingAccount ||
+      isSendingRecovery
+    ) {
+      return;
+    }
+
+    setMode(nextMode);
+    setPeelingTo(nextMode);
+    const turnDuration = window.matchMedia("(prefers-reduced-motion: reduce)")
+      .matches
+      ? 0
+      : AUTH_PAGE_TURN_MS;
+    switchTimer.current = setTimeout(() => {
+      router.push(nextMode === "signup" ? "/signup" : "/login");
+      setPeelingTo(null);
+      switchTimer.current = null;
+    }, turnDuration);
+  }
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -287,6 +339,17 @@ export default function CustomerAuthPanel() {
       }
       footerText="Secure customer access · PocketMart · Scan. Select. Collect."
       signupMode={isSignup}
+      customerMode
+      peelingTo={peelingTo}
+      modeSwitch={{
+        label: isSignup ? "Log In" : "Sign Up",
+        disabled:
+          peelingTo !== null ||
+          isSubmitting ||
+          isCreatingAccount ||
+          isSendingRecovery,
+        onClick: () => switchAuthMode(isSignup ? "login" : "signup"),
+      }}
     >
 
           <section
@@ -418,7 +481,7 @@ export default function CustomerAuthPanel() {
                   href="/signup"
                   onClick={(event) => {
                     event.preventDefault();
-                    router.push("/signup");
+                    switchAuthMode("signup");
                   }}
                   className={"pm-auth-switchLink"}
                 >
@@ -634,7 +697,7 @@ export default function CustomerAuthPanel() {
                   href="/login"
                   onClick={(event) => {
                     event.preventDefault();
-                    router.push("/login");
+                    switchAuthMode("login");
                   }}
                   className={"pm-auth-switchLink"}
                 >

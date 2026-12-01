@@ -5,7 +5,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ProductImage } from "@/components/ui/product-image";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 import { createClient } from "@/lib/supabase/client";
+import {
+  CartSummarySkeleton,
+  CartTotalsSkeleton,
+  DashboardSkeleton,
+  NotificationListSkeleton,
+  OrderTrackingSkeleton,
+} from "@/components/ui/skeleton";
 
 type TaskStatus = "pending" | "accepted" | "collected" | "cancelled";
 type CollectionCounter = "Counter 1" | "Counter 2" | "Counter 3";
@@ -71,59 +79,23 @@ type CollectionTask = {
 };
 
 type TrackerState = "loading" | "ready" | "empty" | "error";
+type CartSummaryItem = {
+  id: string;
+  quantity: number;
+  products: {
+    name: string;
+    price: number;
+    image_url: string | null;
+    unit: string | null;
+  } | null;
+};
 
-function PackageIcon({ className = "h-5 w-5" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z" />
-      <path d="M4 7.5 12 12l8-4.5M12 12v9" />
-    </svg>
-  );
-}
-
-function ClockIcon({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
-    </svg>
-  );
-}
-
-function UserCheckIcon({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-      <circle cx="10" cy="7" r="4" />
-      <path d="m16 11 2 2 4-4" />
-    </svg>
-  );
-}
-
-function CheckIcon({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" />
-      <path d="m8 12 2.5 2.5L16.5 8" />
-    </svg>
-  );
-}
-
-function CrossIcon({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" />
-      <path d="m9 9 6 6M15 9l-6 6" />
-    </svg>
-  );
-}
-
-function ChevronIcon({ expanded }: { expanded: boolean }) {
-  return (
-    <svg className={`h-5 w-5 transition-transform duration-200 motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <path d="m6 9 6 6 6-6" />
-    </svg>
-  );
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(value);
 }
 
 function BellIcon() {
@@ -139,9 +111,10 @@ export default function CustomerDashboard() {
   const router = useRouter();
 
   const [email, setEmail] = useState("");
+  const [displayName, setDisplayName] = useState("there");
   const [loading, setLoading] = useState(true);
+  const [verifiedCustomerId, setVerifiedCustomerId] = useState("");
   const [signingOut, setSigningOut] = useState(false);
-  const [startingShopping, setStartingShopping] = useState(false);
   const [customerId, setCustomerId] = useState("");
   const [sessionStatus, setSessionStatus] = useState("");
   const [sessionMessage, setSessionMessage] = useState("");
@@ -159,7 +132,13 @@ export default function CustomerDashboard() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationsLoading, setNotificationsLoading] = useState(true);
   const [notificationError, setNotificationError] = useState("");
+  const [cartSummaryItems, setCartSummaryItems] = useState<CartSummaryItem[]>([]);
+  const [cartSummaryLoading, setCartSummaryLoading] = useState(true);
+  const [cartSummaryError, setCartSummaryError] = useState("");
+  const [cartSummarySessionId, setCartSummarySessionId] = useState("");
   const trackerRequestIdRef = useRef(0);
+  const cartRequestIdRef = useRef(0);
+  const verifiedCustomerIdRef = useRef("");
   const counterSnapshotRef = useRef(
     new Map<string, CollectionCounter | null>()
   );
@@ -168,24 +147,12 @@ export default function CustomerDashboard() {
   const loadCollectionTracker = useCallback(async () => {
     const requestId = ++trackerRequestIdRef.current;
     const isLatestRequest = () => requestId === trackerRequestIdRef.current;
+    const customerUserId = verifiedCustomerIdRef.current;
+
+    if (!customerUserId) return;
+
     try {
       const supabase = createClient();
-      const { data: authData, error: authError } =
-        await supabase.auth.getUser();
-
-      if (!isLatestRequest()) return;
-
-      if (authError || !authData.user) {
-        setActiveSessionId("");
-        setActiveSessionCode("");
-        setCollectionTasks([]);
-        setCounterNotification("");
-        counterSnapshotRef.current.clear();
-        counterSnapshotSessionIdRef.current = "";
-        setTrackerState("error");
-        setTrackerError("Sign-in could not be verified.");
-        return;
-      }
 
       const {
         data: sessions,
@@ -193,7 +160,7 @@ export default function CustomerDashboard() {
       } = await supabase
         .from("shopping_sessions")
         .select("id, session_code")
-        .eq("customer_id", authData.user.id)
+        .eq("customer_id", customerUserId)
         .eq("status", "active")
         .order("started_at", { ascending: false })
         .limit(2);
@@ -262,7 +229,7 @@ export default function CustomerDashboard() {
             )
           )
         `)
-        .eq("customer_id", authData.user.id)
+        .eq("customer_id", customerUserId)
         .eq("cart_items.carts.shopping_session_id", session.id)
         .in("status", ["pending", "accepted", "collected", "cancelled"])
         .order("requested_at", { ascending: false });
@@ -320,31 +287,82 @@ export default function CustomerDashboard() {
     }
   }, []);
 
-  const loadCustomerNotifications = useCallback(async () => {
-    const supabase = createClient();
-    const { data: authData, error: authError } = await supabase.auth.getUser();
+  const loadCartSummary = useCallback(async () => {
+    const requestId = ++cartRequestIdRef.current;
+    const isLatestRequest = () => requestId === cartRequestIdRef.current;
 
-    if (authError || !authData.user) {
-      if (authError) {
-        console.error("Customer notification authentication failed:", authError);
-      }
-      setCustomerNotifications([]);
-      setUnreadNotificationCount(0);
-      setNotificationsLoading(false);
-      setNotificationError("Notifications could not be loaded.");
+    if (!activeSessionId) {
+      setCartSummaryItems([]);
+      setCartSummaryError("");
+      setCartSummaryLoading(false);
+      setCartSummarySessionId("");
       return;
     }
 
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("shopping_cart_items")
+      .select(`
+        id,
+        quantity,
+        products (
+          name,
+          price,
+          image_url,
+          unit
+        )
+      `)
+      .eq("shopping_session_id", activeSessionId)
+      .eq("status", "active")
+      .order("created_at", { ascending: false });
+
+    if (!isLatestRequest()) return;
+
+    if (error) {
+      console.error("Customer dashboard cart summary error:", error);
+      setCartSummaryError("Cart details could not be loaded.");
+      setCartSummaryLoading(false);
+      setCartSummarySessionId(activeSessionId);
+      return;
+    }
+
+    const items = (data || []) as unknown as Array<
+      Omit<CartSummaryItem, "products"> & {
+        products:
+          | CartSummaryItem["products"]
+          | NonNullable<CartSummaryItem["products"]>[]
+          | null;
+      }
+    >;
+    setCartSummaryItems(
+      items.map((item) => ({
+        ...item,
+        products: Array.isArray(item.products)
+          ? item.products[0] ?? null
+          : item.products,
+      }))
+    );
+    setCartSummaryError("");
+    setCartSummaryLoading(false);
+    setCartSummarySessionId(activeSessionId);
+  }, [activeSessionId]);
+
+  const loadCustomerNotifications = useCallback(async () => {
+    const customerUserId = verifiedCustomerIdRef.current;
+
+    if (!customerUserId) return;
+
+    const supabase = createClient();
     const notificationsRequest = supabase
       .from("customer_notifications")
       .select("id, product_name, counter, assigned_at, is_read")
-      .eq("customer_id", authData.user.id)
+      .eq("customer_id", customerUserId)
       .order("assigned_at", { ascending: false })
       .limit(50);
     const unreadCountRequest = supabase
       .from("customer_notifications")
       .select("id", { count: "exact", head: true })
-      .eq("customer_id", authData.user.id)
+      .eq("customer_id", customerUserId)
       .eq("is_read", false);
     const [
       { data, error },
@@ -374,7 +392,6 @@ export default function CustomerDashboard() {
   }, []);
 
   const startShopping = useCallback(async () => {
-    setStartingShopping(true);
     setSessionMessage("");
 
     try {
@@ -412,7 +429,6 @@ export default function CustomerDashboard() {
     } catch {
       setSessionMessage("Something went wrong. Please try again.");
     } finally {
-      setStartingShopping(false);
       await loadCollectionTracker();
     }
   }, [loadCollectionTracker]);
@@ -432,13 +448,34 @@ export default function CustomerDashboard() {
         return;
       }
 
+      verifiedCustomerIdRef.current = data.user.id;
+      setVerifiedCustomerId(data.user.id);
       setEmail(data.user.email ?? "");
+      const metadataName = data.user.user_metadata?.full_name;
+      const profileName =
+        typeof metadataName === "string" ? metadataName.trim() : "";
+      setDisplayName(profileName || "there");
 
-      // Automatically create or retrieve today's shopping session.
-      await startShopping();
+      const profileRequest = supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("id", data.user.id)
+        .maybeSingle();
 
       if (active) {
         setLoading(false);
+      }
+
+      void startShopping();
+
+      const { data: profile, error: profileError } = await profileRequest;
+      if (profileError) {
+        console.error("Customer profile could not be loaded:", profileError);
+        return;
+      }
+
+      if (active && profile?.full_name?.trim()) {
+        setDisplayName(profile.full_name.trim());
       }
     }
 
@@ -450,25 +487,60 @@ export default function CustomerDashboard() {
   }, [router, startShopping]);
 
   useEffect(() => {
+    let active = true;
+    const supabase = createClient();
+    const refreshCart = () => {
+      if (active) void loadCartSummary();
+    };
+
+    refreshCart();
+    const channel = activeSessionId
+      ? supabase
+          .channel(`customer-cart-summary-${activeSessionId}`)
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "shopping_cart_items",
+              filter: `shopping_session_id=eq.${activeSessionId}`,
+            },
+            refreshCart
+          )
+          .subscribe((status) => {
+            if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+              console.error(
+                "Customer cart Realtime is unavailable; polling remains active."
+              );
+            }
+          })
+      : null;
+    const pollingInterval = activeSessionId
+      ? window.setInterval(refreshCart, 30000)
+      : null;
+
+    return () => {
+      active = false;
+      if (pollingInterval) window.clearInterval(pollingInterval);
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [activeSessionId, loadCartSummary]);
+
+  useEffect(() => {
     const supabase = createClient();
     let channel: ReturnType<typeof supabase.channel> | null = null;
-    let cancelled = false;
+    if (!verifiedCustomerId) return;
 
-    async function subscribeToCollectionTasks() {
-      const { data: authData, error } =
-        await supabase.auth.getUser();
-
-      if (cancelled || error || !authData.user) return;
-
+    if (activeSessionId) {
       channel = supabase
-        .channel(`customer-collection-${authData.user.id}-${activeSessionId}`)
+        .channel(`customer-collection-${verifiedCustomerId}-${activeSessionId}`)
         .on(
           "postgres_changes",
           {
             event: "*",
             schema: "public",
             table: "staff_tasks",
-            filter: `customer_id=eq.${authData.user.id}`,
+            filter: `customer_id=eq.${verifiedCustomerId}`,
           },
           () => {
             void loadCollectionTracker();
@@ -477,98 +549,69 @@ export default function CustomerDashboard() {
         .subscribe();
     }
 
-    if (activeSessionId) {
-        void subscribeToCollectionTasks();
-    }
-
     const pollingInterval = window.setInterval(() => {
       void loadCollectionTracker();
     }, 30000);
 
     return () => {
-      cancelled = true;
       window.clearInterval(pollingInterval);
       if (channel) {
         void supabase.removeChannel(channel);
       }
     };
-  }, [activeSessionId, loadCollectionTracker]);
+  }, [activeSessionId, loadCollectionTracker, verifiedCustomerId]);
 
   useEffect(() => {
     const supabase = createClient();
     let channel: ReturnType<typeof supabase.channel> | null = null;
-    let cancelled = false;
+    if (!verifiedCustomerId) return;
 
-    async function subscribeToCustomerNotifications() {
-      const { data: authData, error } = await supabase.auth.getUser();
-
-      if (cancelled) return;
-      if (error || !authData.user) {
-        setNotificationsLoading(false);
-        setCustomerNotifications([]);
-        setUnreadNotificationCount(0);
-        setNotificationError("Notifications could not be loaded.");
-        if (error) {
-          console.error("Customer notification authentication failed:", error);
+    void loadCustomerNotifications();
+    channel = supabase
+      .channel(`customer-notifications-${verifiedCustomerId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "customer_notifications",
+          filter: `customer_id=eq.${verifiedCustomerId}`,
+        },
+        () => {
+          void loadCustomerNotifications();
         }
-        return;
-      }
-
-      void loadCustomerNotifications();
-      channel = supabase
-        .channel(`customer-notifications-${authData.user.id}`)
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "customer_notifications",
-            filter: `customer_id=eq.${authData.user.id}`,
-          },
-          () => {
-            void loadCustomerNotifications();
-          }
-        )
-        .subscribe((status) => {
-          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-            console.error(
-              "Customer notification Realtime is unavailable; polling remains active."
-            );
-          }
-        });
-    }
-
-    void subscribeToCustomerNotifications();
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error(
+            "Customer notification Realtime is unavailable; polling remains active."
+          );
+        }
+      });
     const pollingInterval = window.setInterval(() => {
       void loadCustomerNotifications();
     }, 30000);
 
     return () => {
-      cancelled = true;
       window.clearInterval(pollingInterval);
       if (channel) {
         void supabase.removeChannel(channel);
       }
     };
-  }, [loadCustomerNotifications]);
+  }, [loadCustomerNotifications, verifiedCustomerId]);
 
   const markCustomerNotificationRead = async (notificationId: string) => {
-    const supabase = createClient();
-    const { data: authData, error: authError } = await supabase.auth.getUser();
-
-    if (authError || !authData.user) {
+    if (!verifiedCustomerId) {
       setNotificationError("Sign in again to update this notification.");
-      if (authError) {
-        console.error("Customer notification authentication failed:", authError);
-      }
       return;
     }
 
+    const supabase = createClient();
     const { data, error } = await supabase
       .from("customer_notifications")
       .update({ is_read: true })
       .eq("id", notificationId)
-      .eq("customer_id", authData.user.id)
+      .eq("customer_id", verifiedCustomerId)
       .eq("is_read", false)
       .select("id")
       .maybeSingle();
@@ -641,33 +684,6 @@ export default function CustomerDashboard() {
             ? "Collected"
             : "In progress";
 
-  const statusSummaries = [
-    {
-      label: "Pending",
-      count: pendingCount,
-      icon: <ClockIcon />,
-      iconClass: "bg-[#A68A45]/15 text-[#8A6D26]",
-    },
-    {
-      label: "Accepted",
-      count: acceptedCount,
-      icon: <UserCheckIcon />,
-      iconClass: "bg-blue-100 text-blue-700",
-    },
-    {
-      label: "Collected",
-      count: collectedCount,
-      icon: <CheckIcon />,
-      iconClass: "bg-[#355E3B]/10 text-[#355E3B]",
-    },
-    {
-      label: "Cancelled",
-      count: cancelledCount,
-      icon: <CrossIcon />,
-      iconClass: "bg-red-100 text-red-700",
-    },
-  ];
-
   function formatTimestamp(value: string | null) {
     if (!value) return null;
     const date = new Date(value);
@@ -675,48 +691,50 @@ export default function CustomerDashboard() {
     return date.toLocaleString();
   }
 
+  const displayedCartSummaryItems =
+    cartSummarySessionId === activeSessionId ? cartSummaryItems : [];
+  const displayedCartSummaryError =
+    cartSummarySessionId === activeSessionId ? cartSummaryError : "";
+  const displayedCartSummaryLoading =
+    Boolean(activeSessionId) &&
+    (cartSummarySessionId !== activeSessionId || cartSummaryLoading);
+  const cartItemCount = displayedCartSummaryItems.reduce(
+    (total, item) => total + item.quantity,
+    0
+  );
+  const cartTotal = displayedCartSummaryItems.reduce(
+    (total, item) =>
+      total + Number(item.products?.price ?? 0) * item.quantity,
+    0
+  );
+
   if (loading) {
-    return (
-      <main className="min-h-screen flex items-center justify-center bg-[#F7F5EE]">
-        <div className="text-center">
-          <p className="text-[#173B2F] font-semibold">
-            Loading your PocketMart dashboard...
-          </p>
-          <p className="text-sm text-[#6B756D] mt-2">
-            Preparing your shopping ID.
-          </p>
-        </div>
-      </main>
-    );
+    return <DashboardSkeleton label="Verifying your customer dashboard" />;
   }
 
   return (
-    <main className="min-h-screen bg-[#F7F5EE] text-[#173B2F]">
-      <header className="bg-[#173B2F] text-white px-6 py-5">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">
-              PocketMart
-            </h1>
-            <p className="text-sm text-white/70">
-              Scan. Select. Collect.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="relative">
+    <main className="pm-customer-shell">
+      <div className="pm-customer-main">
+        <header className="pm-customer-topbar">
+          <Link href="/customer/dashboard" className="pm-customer-mobile-brand">
+            PocketMart
+          </Link>
+          <div className="pm-customer-topbar-actions">
+            <div className="pm-customer-notification-wrap">
               <button
                 type="button"
                 onClick={() => setNotificationsOpen((open) => !open)}
                 aria-label={`Notifications${unreadNotificationCount ? `, ${unreadNotificationCount} unread` : ""}`}
                 aria-expanded={notificationsOpen}
                 aria-controls="customer-notifications-panel"
-                className="relative flex h-10 w-10 items-center justify-center rounded-full border border-white/30 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="pm-customer-notification-button"
               >
                 <BellIcon />
                 {unreadNotificationCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#A68A45] px-1 text-[10px] font-bold text-white">
-                    {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
+                  <span className="pm-customer-notification-count">
+                    {unreadNotificationCount > 99
+                      ? "99+"
+                      : unreadNotificationCount}
                   </span>
                 )}
               </button>
@@ -725,40 +743,34 @@ export default function CustomerDashboard() {
                 <section
                   id="customer-notifications-panel"
                   aria-label="Customer notifications"
-                  className="absolute right-0 top-full z-50 mt-3 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#B6A58A]/50 bg-white text-[#173B2F] shadow-xl"
+                  className="pm-customer-notification-panel"
                 >
-                  <div className="flex items-center justify-between border-b border-[#B6A58A]/30 px-4 py-3">
+                  <div className="pm-customer-notification-heading">
                     <div>
-                      <h2 className="font-semibold">Notifications</h2>
-                      <p className="text-xs text-[#6B756D]">
-                        {unreadNotificationCount} unread
-                      </p>
+                      <h2>Notifications</h2>
+                      <p>{unreadNotificationCount} unread</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setNotificationsOpen(false)}
                       aria-label="Close notifications"
-                      className="rounded-full px-2 py-1 text-sm text-[#6B756D] hover:bg-[#F7F5EE]"
                     >
                       Close
                     </button>
                   </div>
-
                   {notificationError && (
-                    <p role="alert" className="px-4 py-3 text-sm text-red-700">
+                    <p role="alert" className="pm-customer-notification-error">
                       {notificationError}
                     </p>
                   )}
                   {notificationsLoading ? (
-                    <p className="px-4 py-5 text-sm text-[#6B756D]">
-                      Loading notifications…
-                    </p>
+                    <NotificationListSkeleton />
                   ) : customerNotifications.length === 0 ? (
-                    <p className="px-4 py-5 text-sm text-[#6B756D]">
-                      No counter notifications yet.
+                    <p className="pm-customer-notification-empty">
+                      Counter updates will appear here.
                     </p>
                   ) : (
-                    <ul className="max-h-96 divide-y divide-[#B6A58A]/25 overflow-y-auto">
+                    <ul>
                       {customerNotifications.map((notification) => (
                         <li key={notification.id}>
                           <button
@@ -767,28 +779,20 @@ export default function CustomerDashboard() {
                               void markCustomerNotificationRead(notification.id)
                             }
                             disabled={notification.is_read}
-                            className={`w-full px-4 py-3 text-left hover:bg-[#F7F5EE] disabled:cursor-default ${
-                              notification.is_read ? "bg-white" : "bg-[#F7F5EE]/70"
-                            }`}
                           >
-                            <span className="flex items-start justify-between gap-3">
-                              <span className="min-w-0">
-                                <span className="block truncate text-sm font-semibold">
-                                  {notification.product_name}
-                                </span>
-                                <span className="mt-1 block text-sm text-[#355E3B]">
-                                  Collection counter: {notification.counter}
-                                </span>
-                                <time
-                                  dateTime={notification.assigned_at}
-                                  className="mt-1 block text-xs text-[#6B756D]"
-                                >
-                                  {new Date(notification.assigned_at).toLocaleString()}
-                                </time>
+                            <span>
+                              <strong>{notification.product_name}</strong>
+                              <span>
+                                Collection counter: {notification.counter}
                               </span>
-                              <span className="mt-1 shrink-0 text-xs font-medium text-[#A68A45]">
-                                {notification.is_read ? "Read" : "Unread"}
-                              </span>
+                              <time dateTime={notification.assigned_at}>
+                                {new Date(
+                                  notification.assigned_at
+                                ).toLocaleString()}
+                              </time>
+                            </span>
+                            <span>
+                              {notification.is_read ? "Read" : "Unread"}
                             </span>
                           </button>
                         </li>
@@ -798,396 +802,314 @@ export default function CustomerDashboard() {
                 </section>
               )}
             </div>
-
             <button
               onClick={handleLogout}
               disabled={signingOut}
-              className="rounded-full border border-white/30 px-5 py-2 text-sm font-medium hover:bg-white/10 disabled:opacity-50"
+              className="pm-customer-logout"
             >
-              {signingOut ? "Signing out..." : "Log out"}
+              {signingOut ? "Signing out..." : "Logout"}
             </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <aside
-        className="border-b border-[#B6A58A]/40 bg-white"
-        aria-label="Collection tracking"
-      >
-        <div className="mx-auto max-w-7xl px-6 py-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#355E3B]/10 text-[#355E3B]">
-              <PackageIcon />
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#A68A45]">
-                Collection Status
+        <div className="pm-customer-content">
+          <section
+            data-gsap-dashboard
+            id="profile"
+            className="pm-customer-welcome"
+          >
+            <div>
+              <p className="pm-customer-eyebrow">CUSTOMER DASHBOARD</p>
+              <h1>Welcome back, {displayName}.</h1>
+              <p>
+                Your shopping session is{" "}
+                <strong>
+                  {sessionStatus || (activeSessionId ? "active" : "not active")}
+                </strong>
+                {activeSessionCode || customerId
+                  ? ` · Session ${activeSessionCode || customerId}`
+                  : ""}
               </p>
-
-              {trackerState === "loading" ? (
-                <p className="mt-0.5 text-sm font-semibold text-[#173B2F]">
-                  Loading collection status…
-                </p>
-              ) : trackerState === "error" ? (
-                <p className="mt-0.5 text-sm font-semibold text-red-700">
-                  {trackerError}
-                </p>
-              ) : trackerState === "empty" ? (
-                <p className="mt-0.5 text-sm font-semibold text-[#173B2F]">
-                  No active shopping session
-                </p>
-              ) : (
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                  <span className="font-semibold text-[#173B2F]">
-                    Shopping ID: {activeSessionCode || customerId || "Unavailable"}
-                  </span>
-                  <span className="text-[#6B756D]">{overallStatus}</span>
-                  <span className="font-semibold text-[#355E3B]">
-                    {collectibleCount > 0
-                      ? `${collectedCount}/${collectibleCount} collected`
-                      : totalCount > 0
-                        ? "No items to collect"
-                        : "0/0 collected"}
-                  </span>
-                </div>
-              )}
-
-              {trackerState === "ready" && collectibleCount > 0 && (
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#B6A58A]/25">
-                  <div
-                    className="h-full rounded-full bg-[#355E3B] transition-[width] duration-300 motion-reduce:transition-none"
-                    style={{ width: `${collectionProgress}%` }}
-                  />
-                </div>
-              )}
-
-              {trackerState === "ready" && (
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  {statusSummaries.map((item) => (
-                    <span
-                      key={item.label}
-                      className="inline-flex items-center gap-1.5 text-xs text-[#6B756D]"
-                    >
-                      <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${item.iconClass}`}>
-                        {item.icon}
-                      </span>
-                      {item.label} <span className="font-semibold text-[#173B2F]">{item.count}</span>
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {trackerState === "ready" && counterNotification && (
-                <p
-                  role="status"
-                  className="mt-3 rounded-xl border border-[#B6A58A]/40 bg-[#F7F5EE] px-4 py-3 text-xs leading-5 text-[#6B756D]"
-                >
-                  {counterNotification}
-                </p>
-              )}
             </div>
+            <div className="pm-customer-session-chip">
+              <span className="pm-session-indicator" aria-hidden="true" />
+              <span>
+                <span>Today&apos;s session</span>
+                <strong>{activeSessionCode || customerId || "Not available"}</strong>
+              </span>
+            </div>
+          </section>
 
-            {trackerState === "ready" && (
-              <button
-                type="button"
-                onClick={() => setTrackerExpanded((expanded) => !expanded)}
-                aria-expanded={trackerExpanded}
-                aria-label={trackerExpanded ? "Collapse collection details" : "Expand collection details"}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#355E3B] hover:bg-[#355E3B]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#355E3B]"
-              >
-                <ChevronIcon expanded={trackerExpanded} />
-              </button>
-            )}
-          </div>
-
-          {trackerState === "ready" && (
-            <div
-              className={`grid transition-[grid-template-rows] duration-300 motion-reduce:transition-none ${
-                trackerExpanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+          {(sessionMessage || trackerError) && (
+            <p
+              role={trackerError ? "alert" : "status"}
+              className={`pm-customer-feedback ${
+                trackerError ? "is-error" : ""
               }`}
-              aria-hidden={!trackerExpanded}
             >
-              <div className="overflow-hidden">
-                <div className="pt-3">
-                  {totalCount === 0 ? (
-                    <p className="rounded-xl bg-[#F7F5EE] px-4 py-3 text-sm text-[#6B756D]">
-                      No collection requests for this active shopping session.
+              {trackerError || sessionMessage}
+            </p>
+          )}
+
+          <section data-gsap-dashboard className="pm-customer-scan-panel">
+            <div className="pm-customer-scan-copy">
+              <p className="pm-customer-eyebrow">IN-STORE SHOPPING</p>
+              <h2>Scan as you shop.</h2>
+              <p>
+                Scan a product barcode to see its details and add it to your
+                order.
+              </p>
+            </div>
+            <Link href="/customer/scan" className="pm-customer-scan-button">
+              Scan Products
+            </Link>
+          </section>
+
+          <div className="pm-customer-dashboard-grid">
+            <section
+              data-gsap-dashboard
+              aria-labelledby="cart-summary-title"
+              className="pm-customer-panel pm-customer-cart-panel"
+            >
+              <div className="pm-customer-panel-heading">
+                <div>
+                  <p className="pm-customer-eyebrow">YOUR SELECTION</p>
+                  <h2 id="cart-summary-title">Shopping cart</h2>
+                </div>
+                <Link href="/customer/cart">View Cart</Link>
+              </div>
+              {displayedCartSummaryLoading ? (
+                <CartSummarySkeleton />
+              ) : (
+                <>
+                  <div className="pm-customer-cart-total">
+                    <span>
+                      <AnimatedNumber value={cartItemCount} />{" "}
+                      {cartItemCount === 1 ? "item" : "items"}
+                    </span>
+                    <strong>
+                      <AnimatedNumber
+                        value={cartTotal}
+                        format={formatCurrency}
+                      />
+                    </strong>
+                  </div>
+                  {displayedCartSummaryError ? (
+                    <p role="alert" className="pm-customer-inline-error">
+                      {displayedCartSummaryError}
+                    </p>
+                  ) : displayedCartSummaryItems.length === 0 ? (
+                    <p className="pm-customer-empty">
+                      Your cart is empty. Scan a product to get started.
                     </p>
                   ) : (
-                    <>
-                      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        {[
-                          ...statusSummaries,
-                        ].map((item) => (
-                          <div
-                            key={item.label}
-                            className="flex items-center justify-between rounded-xl border border-[#B6A58A]/35 px-3 py-2 text-sm"
-                          >
-                            <span className="flex items-center gap-1.5 text-[#6B756D]">
-                              {item.icon}
-                              {item.label}
-                            </span>
-                            <span className="font-bold text-[#173B2F]">{item.count}</span>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="divide-y divide-[#B6A58A]/25">
-                        {collectionTasks.map((task) => {
-                          const cartItems = Array.isArray(task.cart_items)
-                            ? task.cart_items[0]
-                            : task.cart_items;
-                          const productRow = cartItems?.products;
-                          const product = Array.isArray(productRow)
-                            ? productRow[0]
-                            : productRow;
-                          const quantity = cartItems?.quantity ?? 0;
-                          const statusLabel =
-                            task.status === "pending"
-                              ? "Pending"
-                              : task.status === "accepted"
-                                ? "Accepted"
-                                : task.status === "collected"
-                                  ? "Collected"
-                                  : "Cancelled";
-
-                          return (
+                    <ul className="pm-customer-cart-items">
+                      {displayedCartSummaryItems.slice(0, 3).map((item) => (
+                        <li key={item.id}>
+                          {item.products?.image_url ? (
+                            <ProductImage
+                              src={item.products.image_url}
+                              alt=""
+                              width={48}
+                              height={48}
+                              className="pm-customer-product-image"
+                            />
+                          ) : (
                             <div
-                              key={task.id}
-                              className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
-                            >
-                              <div className="flex min-w-0 items-center gap-3">
-                                {product?.image_url ? (
-                                  <ProductImage
-                                    src={product.image_url}
-                                    alt=""
-                                    width={48}
-                                    height={48}
-                                    className="h-12 w-12 shrink-0 rounded-lg border border-[#B6A58A]/30 bg-[#F7F5EE] object-contain"
-                                  />
-                                ) : (
-                                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-[#B6A58A]/30 bg-[#F7F5EE] text-[#A68A45]">
-                                    <PackageIcon />
-                                  </div>
-                                )}
-
-                                <div className="min-w-0">
-                                  <p className="truncate font-semibold text-[#173B2F]">
-                                    {product?.name || "Product"}
-                                  </p>
-                                  <p data-numeric className="mt-0.5 text-xs text-[#6B756D]">
-                                    Quantity: {quantity}
-                                  </p>
-                                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#6B756D]">
-                                    {formatTimestamp(task.requested_at) && (
-                                      <span>Requested: {formatTimestamp(task.requested_at)}</span>
-                                    )}
-                                    {formatTimestamp(task.accepted_at) && (
-                                      <span>Accepted: {formatTimestamp(task.accepted_at)}</span>
-                                    )}
-                                    {formatTimestamp(task.collected_at) && (
-                                      <span>Collected: {formatTimestamp(task.collected_at)}</span>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-
-                              <div className="flex flex-col items-start gap-2 sm:items-end">
-                                <span
-                                  className={`inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-                                    task.status === "collected"
-                                      ? "bg-[#355E3B]/10 text-[#355E3B]"
-                                      : task.status === "cancelled"
-                                        ? "bg-red-50 text-red-700"
-                                        : task.status === "accepted"
-                                          ? "bg-blue-50 text-blue-700"
-                                          : "bg-[#F7F5EE] text-[#173B2F]"
-                                  }`}
-                                >
-                                  {task.status === "collected" ? (
-                                    <CheckIcon />
-                                  ) : task.status === "cancelled" ? (
-                                    <CrossIcon />
-                                  ) : task.status === "accepted" ? (
-                                    <UserCheckIcon />
-                                  ) : (
-                                    <ClockIcon />
-                                  )}
-                                  {statusLabel}
-                                </span>
-                                <p className="text-xs text-[#6B756D]">
-                                  Collection counter:{" "}
-                                  {task.collection_counter || "Not assigned yet"}
-                                </p>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </>
+                              className="pm-customer-product-placeholder"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className="pm-customer-product-details">
+                            <strong>{item.products?.name || "Product"}</strong>
+                            <span>
+                              {item.quantity} ×{" "}
+                              {formatCurrency(Number(item.products?.price ?? 0))}
+                              {item.products?.unit
+                                ? ` / ${item.products.unit}`
+                                : ""}
+                            </span>
+                          </span>
+                          <strong className="pm-customer-product-subtotal">
+                            {formatCurrency(
+                              Number(item.products?.price ?? 0) * item.quantity
+                            )}
+                          </strong>
+                        </li>
+                      ))}
+                    </ul>
                   )}
+                  {displayedCartSummaryItems.length > 3 && (
+                    <p className="pm-customer-more-items">
+                      +{displayedCartSummaryItems.length - 3} more products
+                    </p>
+                  )}
+                </>
+              )}
+            </section>
+
+            <section
+              data-gsap-dashboard
+              id="orders"
+              aria-labelledby="order-tracking-title"
+              className="pm-customer-panel pm-customer-orders-panel"
+            >
+              <div className="pm-customer-panel-heading">
+                <div>
+                  <p className="pm-customer-eyebrow">LIVE UPDATES</p>
+                  <h2 id="order-tracking-title">Collection tracking</h2>
                 </div>
+                <span className="pm-customer-overall-status">{overallStatus}</span>
+              </div>
+              {trackerState === "loading" ? (
+                <OrderTrackingSkeleton />
+              ) : trackerState === "error" ? (
+                <p role="alert" className="pm-customer-inline-error">
+                  {trackerError}
+                </p>
+              ) : collectionTasks.length === 0 ? (
+                <p className="pm-customer-empty">
+                  No collection requests for this shopping session yet.
+                </p>
+              ) : (
+                <>
+                  <div className="pm-customer-progress-summary">
+                    <span>
+                      {collectedCount} of {collectibleCount} items collected
+                    </span>
+                    <span>{collectionProgress}%</span>
+                  </div>
+                  <div
+                    className="pm-customer-progress-track"
+                    role="progressbar"
+                    aria-label="Collection progress"
+                    aria-valuenow={collectionProgress}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    <span style={{ width: `${collectionProgress}%` }} />
+                  </div>
+                  <div className="pm-customer-status-counts">
+                    <span>Pending <strong>{pendingCount}</strong></span>
+                    <span>Accepted <strong>{acceptedCount}</strong></span>
+                    <span>Collected <strong>{collectedCount}</strong></span>
+                    <span>Cancelled <strong>{cancelledCount}</strong></span>
+                  </div>
+                  {counterNotification && (
+                    <p role="status" className="pm-customer-counter-update">
+                      {counterNotification}
+                    </p>
+                  )}
+                  <ul className="pm-customer-order-list">
+                    {collectionTasks
+                      .slice(0, trackerExpanded ? 8 : 3)
+                      .map((task) => {
+                        const cartItem = Array.isArray(task.cart_items)
+                          ? task.cart_items[0]
+                          : task.cart_items;
+                        const product = Array.isArray(cartItem?.products)
+                          ? cartItem.products[0]
+                          : cartItem?.products;
+                        const statusLabel =
+                          task.status === "accepted"
+                            ? "Preparing"
+                            : task.status.charAt(0).toUpperCase() +
+                              task.status.slice(1);
+
+                        return (
+                          <li key={task.id}>
+                            <div className="pm-customer-order-main">
+                              <strong>{product?.name || "Collection item"}</strong>
+                              <span>
+                                Request {task.id.slice(0, 8).toUpperCase()} · Qty{" "}
+                                {cartItem?.quantity ?? 0}
+                              </span>
+                              <span>
+                                Requested {formatTimestamp(task.requested_at) || "Time unavailable"}
+                                {task.accepted_at
+                                  ? ` · Accepted ${formatTimestamp(task.accepted_at)}`
+                                  : ""}
+                                {task.collected_at
+                                  ? ` · Collected ${formatTimestamp(task.collected_at)}`
+                                  : ""}
+                              </span>
+                            </div>
+                            <div className="pm-customer-order-side">
+                              <span
+                                className={`pm-customer-status is-${task.status}`}
+                              >
+                                {statusLabel}
+                              </span>
+                              <span>
+                                {task.collection_counter || "Counter pending"}
+                              </span>
+                            </div>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                  {collectionTasks.length > 3 && (
+                    <button
+                      type="button"
+                      onClick={() => setTrackerExpanded((expanded) => !expanded)}
+                      aria-expanded={trackerExpanded}
+                      className="pm-customer-show-more"
+                    >
+                      {trackerExpanded ? "Show fewer requests" : "Show all requests"}
+                    </button>
+                  )}
+                </>
+              )}
+            </section>
+          </div>
+
+          <section
+            data-gsap-dashboard
+            id="settings"
+            className="pm-customer-account-panel"
+          >
+            <div>
+              <p className="pm-customer-eyebrow">ACCOUNT</p>
+              <h2>Profile and updates</h2>
+            </div>
+            <div className="pm-customer-account-details">
+              <div>
+                <span>Signed in as</span>
+                <strong>{email || "Email unavailable"}</strong>
+              </div>
+              <div>
+                <span>Collection notifications</span>
+                <strong>Counter updates appear here automatically</strong>
               </div>
             </div>
+          </section>
+        </div>
+      </div>
+
+      <div
+        role="region"
+        aria-label="Shopping cart summary"
+        className="pm-customer-mobile-cartbar"
+      >
+        <div>
+          {displayedCartSummaryLoading ? (
+            <CartTotalsSkeleton />
+          ) : (
+            <>
+              <span>
+                <AnimatedNumber value={cartItemCount} />{" "}
+                {cartItemCount === 1 ? "item" : "items"}
+              </span>
+              <strong>
+                <AnimatedNumber value={cartTotal} format={formatCurrency} />
+              </strong>
+            </>
           )}
         </div>
-      </aside>
-
-      <section className="max-w-7xl mx-auto px-6 py-10">
-        <div className="mb-8">
-          <p className="text-sm font-semibold text-[#A68A45] uppercase tracking-wider">
-            Customer dashboard
-          </p>
-
-          <h2 className="text-3xl md:text-4xl font-bold mt-2">
-            Welcome to PocketMart!
-          </h2>
-
-          <p className="text-[#6B756D] mt-2">
-            Your in-store shopping experience starts here.
-          </p>
-        </div>
-
-        <div className="bg-white border border-[#B6A58A]/40 rounded-3xl p-6 shadow-sm mb-8">
-          <p className="text-sm text-[#6B756D] mb-2">
-            Signed in as
-          </p>
-
-          <p className="font-semibold break-all">
-            {email}
-          </p>
-
-          <div className="mt-5 pt-5 border-t border-[#B6A58A]/30">
-            <p className="text-sm text-[#6B756D]">
-              Your Daily Customer ID
-            </p>
-
-            {customerId ? (
-              <>
-                <p className="text-5xl font-bold text-[#355E3B] mt-3">
-                  {customerId}
-                </p>
-
-                <p className="text-sm text-[#355E3B] font-medium mt-2">
-                  Shopping session: {sessionStatus}
-                </p>
-              </>
-            ) : (
-              <p className="text-lg font-semibold mt-2">
-                {startingShopping
-                  ? "Assigning your ID..."
-                  : "ID not available"}
-              </p>
-            )}
-
-            <p className="text-xs text-[#8A8F88] mt-3">
-              Your ID is valid for today&apos;s shopping session.
-            </p>
-
-            <button
-              onClick={startShopping}
-              disabled={startingShopping}
-              className="mt-5 rounded-full bg-[#355E3B] text-white px-7 py-3 font-semibold hover:bg-[#173B2F] disabled:opacity-50 disabled:cursor-not-allowed transition"
-            >
-              {startingShopping
-                ? "Preparing your ID..."
-                : customerId
-                  ? "Refresh Today's ID"
-                  : "Try Again"}
-            </button>
-
-            {sessionMessage && (
-              <p
-                role="status"
-                className={`mt-4 text-sm ${
-                  customerId ? "text-[#355E3B]" : "text-red-600"
-                }`}
-              >
-                {sessionMessage}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {/* SCAN PRODUCTS */}
-          <div className="bg-white rounded-3xl border border-[#B6A58A]/40 p-6 shadow-sm">
-            <div className="w-12 h-12 rounded-2xl bg-[#355E3B]/10 flex items-center justify-center text-2xl mb-5">
-              📷
-            </div>
-
-            <h3 className="text-xl font-bold">Scan Products</h3>
-
-            <p className="text-sm text-[#6B756D] mt-2">
-              Scan supermarket product barcodes and view their details.
-            </p>
-
-            <Link
-              href="/customer/scan"
-              className="inline-flex mt-5 items-center justify-center rounded-full bg-[#355E3B] text-white px-6 py-3 font-semibold hover:bg-[#173B2F] transition"
-            >
-              Scan Product
-            </Link>
-          </div>
-
-          {/* MY CART */}
-          <div className="bg-white rounded-3xl border border-[#B6A58A]/40 p-6 shadow-sm">
-            <div className="w-12 h-12 rounded-2xl bg-[#A68A45]/10 flex items-center justify-center text-2xl mb-5">
-              🛒
-            </div>
-
-            <h3 className="text-xl font-bold">My Cart</h3>
-
-            <p className="text-sm text-[#6B756D] mt-2">
-              View selected products, quantities and your total amount.
-            </p>
-
-            <Link
-              href="/customer/cart"
-              className="inline-flex mt-5 items-center justify-center rounded-full bg-[#355E3B] text-white px-6 py-3 font-semibold hover:bg-[#173B2F] transition"
-            >
-              View My Cart
-            </Link>
-          </div>
-
-          {/* MY ORDERS */}
-          <div className="bg-white rounded-3xl border border-[#B6A58A]/40 p-6 shadow-sm">
-            <div className="w-12 h-12 rounded-2xl bg-[#173B2F]/10 flex items-center justify-center text-2xl mb-5">
-              📦
-            </div>
-
-            <h3 className="text-xl font-bold">My Orders</h3>
-
-            <p className="text-sm text-[#6B756D] mt-2">
-              Track your product requests and collection status.
-            </p>
-
-            <p className="text-xs text-[#A68A45] font-semibold mt-5">
-              Coming soon
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-8 rounded-3xl bg-[#173B2F] text-white p-7 md:p-9">
-          <p className="text-sm text-[#D7C79E] font-semibold">
-            THE POCKETMART EXPERIENCE
-          </p>
-
-          <h3 className="text-2xl md:text-3xl font-bold mt-3">
-            Shopping made simpler.
-          </h3>
-
-          <p className="text-white/70 mt-3 max-w-xl">
-            Scan the products you need, select your items
-            and collect them with assistance from our staff.
-          </p>
-        </div>
-      </section>
-
-      <footer className="text-center text-sm text-[#8A8F88] py-6">
-        © PocketMart. All rights reserved.
-      </footer>
+        <Link href="/customer/cart" className="pm-customer-mobile-cart">
+          View Cart
+        </Link>
+      </div>
     </main>
   );
 }

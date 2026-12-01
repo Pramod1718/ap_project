@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { requireAdminAuthorization } from "@/lib/supabase/admin-auth";
 import { createClient } from "@/lib/supabase/server";
+import PocketMartSidebar from "@/components/ui/pocketmart-sidebar";
 
 export default async function ProtectedAdminLayout({
   children,
@@ -13,5 +14,10 @@ export default async function ProtectedAdminLayout({
     redirect("/admin/login");
   }
 
-  return children;
+  return (
+    <div className="min-h-screen">
+      <PocketMartSidebar role="admin" />
+      <div className="pb-24 lg:pl-[104px] lg:pb-0">{children}</div>
+    </div>
+  );
 }

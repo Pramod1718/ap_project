@@ -1,5 +1,5 @@
-import { DashboardSkeleton } from "@/components/ui/skeleton";
+import { ScannerSkeleton } from "@/components/ui/skeleton";
 
 export default function StaffScannerLoading() {
-  return <DashboardSkeleton label="Loading staff scanner" />;
+  return <ScannerSkeleton label="Loading staff scanner" variant="staff" />;
 }

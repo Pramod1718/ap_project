@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode, RefObject } from "react";
+import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
 
 export type OrderItem = {
   id: string;
@@ -494,290 +494,10 @@ function TaskStatusChart({ data }: { data: DashboardData }) {
   );
 }
 
-const navigation: {
-  label: string;
-  href: string;
-  icon: IconName;
-  disabled?: boolean;
-}[] = [
-  { label: "Overview", href: "#overview", icon: "overview" },
-  { label: "Products", href: "/admin/products", icon: "products" },
-  { label: "Inventory", href: "#inventory", icon: "inventory" },
-  { label: "Orders", href: "#orders", icon: "orders" },
-  { label: "Customers", href: "#customers", icon: "customers" },
-  { label: "Staff", href: "#staff", icon: "staff" },
-  { label: "Analytics", href: "#analytics", icon: "analytics" },
-  {
-    label: "Settings",
-    href: "#",
-    icon: "settings",
-    disabled: true,
-  },
-];
-
-function Sidebar({
-  activeItem,
-  drawerOpen,
-  onClose,
-  onNavigate,
-  menuButtonRef,
-  closeButtonRef,
-  drawerRef,
-}: {
-  activeItem: string;
-  drawerOpen: boolean;
-  onClose: () => void;
-  onNavigate: (label: string) => void;
-  menuButtonRef: RefObject<HTMLButtonElement | null>;
-  closeButtonRef: RefObject<HTMLButtonElement | null>;
-  drawerRef: RefObject<HTMLElement | null>;
-}) {
-  useEffect(() => {
-    if (!drawerOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const menuButton = menuButtonRef.current;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-        return;
-      }
-
-      if (event.key !== "Tab") return;
-      const focusable = drawerRef.current?.querySelectorAll<HTMLElement>(
-        'a[href], button:not(:disabled)',
-      );
-      if (!focusable?.length) return;
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    closeButtonRef.current?.focus();
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-      menuButton?.focus({ preventScroll: true });
-    };
-  }, [closeButtonRef, drawerOpen, drawerRef, menuButtonRef, onClose]);
-
-  return (
-    <>
-      <aside
-        aria-label="Admin navigation"
-        className="pm-floating-rail fixed left-5 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-2 rounded-[26px] p-2.5 lg:flex"
-      >
-        <Link
-          href="/admin/dashboard"
-          title="PocketMart overview"
-          aria-label="PocketMart overview"
-          className="pm-logo-mark mb-2 flex h-11 w-11 items-center justify-center rounded-[16px] text-lg font-black text-[#F7F5EE]"
-        >
-          P
-        </Link>
-        <span className="mb-1 h-px w-8 bg-white/25" />
-        {navigation.map((item) => {
-          const classes = `group relative flex h-11 w-11 items-center justify-center rounded-[15px] transition duration-200 ${
-            activeItem === item.label
-              ? "pm-nav-active text-[#173B2F]"
-              : item.disabled
-                ? "cursor-not-allowed text-white/40"
-                : "text-white/75 hover:bg-white/15 hover:text-white"
-          }`;
-
-          return item.disabled ? (
-            <button
-              key={item.label}
-              type="button"
-              disabled
-              title="Admin settings are not available yet"
-              aria-label={item.label}
-              className={classes}
-            >
-              <Icon name={item.icon} size={19} />
-            </button>
-          ) : (
-            <Link
-              key={item.label}
-              href={item.href}
-              title={item.label}
-              aria-label={item.label}
-              aria-current={activeItem === item.label ? "page" : undefined}
-              onClick={() => onNavigate(item.label)}
-              className={classes}
-            >
-              <Icon name={item.icon} size={19} />
-              <span className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#173B2F] px-3 py-2 text-[11px] font-semibold text-white opacity-0 shadow-xl transition group-hover:opacity-100">
-                {item.label}
-              </span>
-            </Link>
-          );
-        })}
-        <span className="my-1 h-px w-8 bg-white/25" />
-        <Link
-          href="/admin/login"
-          title="Log out"
-          aria-label="Log out"
-          className="flex h-11 w-11 items-center justify-center rounded-[15px] text-white/70 transition hover:bg-white/15 hover:text-white"
-        >
-          <Icon name="logout" size={18} />
-        </Link>
-      </aside>
-
-      <nav
-        aria-label="Quick navigation"
-        className="pm-bottom-nav fixed bottom-6 left-1/2 z-30 hidden max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-[22px] p-2 lg:flex"
-      >
-        {navigation.slice(0, 7).map((item) => (
-          <Link
-            key={item.label}
-            href={item.href}
-            aria-current={activeItem === item.label ? "page" : undefined}
-            onClick={() => onNavigate(item.label)}
-            className={`flex shrink-0 items-center gap-2 rounded-[15px] px-3 py-2.5 text-[10px] font-semibold transition sm:px-4 sm:text-[11px] ${
-              activeItem === item.label
-                ? "pm-bottom-active text-[#173B2F]"
-                : "text-white/75 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            <Icon name={item.icon} size={16} />
-            <span className="hidden sm:inline">{item.label}</span>
-          </Link>
-        ))}
-      </nav>
-
-      <div
-        className={`pm-mobile-overlay fixed inset-0 z-40 transition-opacity duration-200 lg:hidden ${
-          drawerOpen
-            ? "visible opacity-100"
-            : "pointer-events-none invisible opacity-0"
-        }`}
-        aria-hidden={!drawerOpen}
-      >
-        <button
-          type="button"
-          tabIndex={drawerOpen ? 0 : -1}
-          aria-label="Close navigation menu"
-          onClick={onClose}
-          className="absolute inset-0 h-full w-full cursor-default"
-        />
-        <aside
-          ref={drawerRef}
-          id="mobile-admin-drawer"
-          role="dialog"
-          aria-label="PocketMart dashboard navigation"
-          aria-modal={drawerOpen ? "true" : undefined}
-          aria-hidden={!drawerOpen}
-          inert={!drawerOpen}
-          className={`pm-mobile-drawer absolute inset-y-0 left-0 flex w-[min(86vw,350px)] max-w-full flex-col overflow-y-auto rounded-r-[28px] px-4 pb-5 pt-4 transition-transform duration-300 ease-out motion-reduce:transition-none ${
-            drawerOpen ? "translate-x-0" : "-translate-x-full"
-          }`}
-        >
-          <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="pm-logo-mark flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] text-lg font-black text-[#F7F5EE]">
-                P
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-bold text-white">
-                  PocketMart
-                </span>
-                <span className="mt-0.5 block text-[9px] font-semibold tracking-[0.17em] text-[#E8DAB6]">
-                  ADMIN CONTROL
-                </span>
-              </span>
-            </div>
-            <button
-              ref={closeButtonRef}
-              type="button"
-              onClick={onClose}
-              aria-label="Close navigation menu"
-              className="pm-drawer-control flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] text-white transition active:scale-95"
-            >
-              <Icon name="close" size={21} />
-            </button>
-          </div>
-
-          <p className="px-2 pb-2 pt-5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">
-            Store management
-          </p>
-          <nav aria-label="Mobile admin navigation" className="space-y-1">
-            {navigation.map((item) =>
-              item.disabled ? (
-                <button
-                  key={item.label}
-                  type="button"
-                  disabled
-                  title="Admin settings are not available yet"
-                  className="flex min-h-12 w-full items-center gap-3 rounded-[15px] px-3 text-left text-sm font-medium text-white/40"
-                >
-                  <Icon name={item.icon} size={19} />
-                  <span className="flex-1">{item.label}</span>
-                  <span className="text-[9px] font-semibold uppercase tracking-wide">
-                    Unavailable
-                  </span>
-                </button>
-              ) : (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  aria-current={activeItem === item.label ? "page" : undefined}
-                  onClick={() => onNavigate(item.label)}
-                  className={`flex min-h-12 items-center gap-3 rounded-[15px] px-3 text-sm font-semibold transition active:scale-[0.99] ${
-                    activeItem === item.label
-                      ? "pm-drawer-active text-[#173B2F]"
-                      : "text-white/80 hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  <Icon name={item.icon} size={19} />
-                  {item.label}
-                </Link>
-              ),
-            )}
-          </nav>
-
-          <div className="mt-auto border-t border-white/15 pt-4">
-            <Link
-              href="/admin/login"
-              onClick={() => onNavigate("Logout")}
-              className="flex min-h-12 items-center gap-3 rounded-[15px] px-3 text-sm font-semibold text-white/80 transition hover:bg-white/10 hover:text-white active:scale-[0.99]"
-            >
-              <Icon name="logout" size={19} />
-              Log out
-            </Link>
-            <p className="px-3 pt-2 text-[9px] font-medium tracking-wide text-white/40">
-              Scan. Select. Collect.
-            </p>
-          </div>
-        </aside>
-      </div>
-    </>
-  );
-}
-
 function WelcomeBar({
   data,
-  onOpenNavigation,
-  menuButtonRef,
-  drawerOpen,
 }: {
   data: DashboardData;
-  onOpenNavigation: () => void;
-  menuButtonRef: RefObject<HTMLButtonElement | null>;
-  drawerOpen: boolean;
 }) {
   return (
     <header className="pm-welcome-bar relative z-10 flex min-h-[68px] flex-wrap items-center justify-between gap-x-2 gap-y-2 rounded-[20px] px-3 py-2.5 sm:min-h-[76px] sm:gap-4 sm:rounded-[22px] sm:px-6 sm:py-3">
@@ -836,34 +556,12 @@ function WelcomeBar({
             </span>
           </span>
         </div>
-        <button
-          ref={menuButtonRef}
-          type="button"
-          onClick={onOpenNavigation}
-          aria-label="Open dashboard navigation"
-          aria-controls="mobile-admin-drawer"
-          aria-expanded={drawerOpen}
-          className="pm-drawer-control flex h-10 w-10 items-center justify-center rounded-[14px] text-white transition active:scale-95 lg:hidden"
-        >
-          <Icon name="menu" size={20} />
-        </button>
       </div>
     </header>
   );
 }
 
 export default function AdminDashboard({ data }: { data: DashboardData }) {
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [activeNav, setActiveNav] = useState("Overview");
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const drawerRef = useRef<HTMLElement>(null);
-  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
-  const handleNavigation = useCallback((label: string) => {
-    setActiveNav(label);
-    setDrawerOpen(false);
-  }, []);
-
   const hasErrors = useMemo(
     () => Object.values(data.errors).some(Boolean),
     [data.errors],
@@ -931,25 +629,12 @@ export default function AdminDashboard({ data }: { data: DashboardData }) {
 
   return (
     <div className="pm-dashboard min-h-screen overflow-x-hidden px-3 pb-8 pt-3 text-[#26372D] sm:px-6 sm:pt-6 lg:pb-28 lg:pl-[112px] lg:pr-8">
-      <Sidebar
-        activeItem={activeNav}
-        drawerOpen={drawerOpen}
-        onClose={closeDrawer}
-        onNavigate={handleNavigation}
-        menuButtonRef={menuButtonRef}
-        closeButtonRef={closeButtonRef}
-        drawerRef={drawerRef}
-      />
-
       <main
         id="overview"
         className="relative mx-auto w-full max-w-[1520px] space-y-4 scroll-mt-4 sm:space-y-6"
       >
         <WelcomeBar
           data={data}
-          onOpenNavigation={() => setDrawerOpen(true)}
-          menuButtonRef={menuButtonRef}
-          drawerOpen={drawerOpen}
         />
 
         <div className="pm-dashboard-board space-y-5 rounded-[30px] p-3 sm:space-y-6 sm:p-5 lg:p-6">

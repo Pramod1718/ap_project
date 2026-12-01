@@ -1,22 +1,18 @@
 
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Manrope } from "next/font/google";
 import { CommandMenu } from "@/components/ui/command-menu";
 import { MotionProvider } from "@/components/ui/motion-provider";
 import "./globals.css";
 import "./auth.css";
 import "./site.css";
+import "./experience.css";
 import "lenis/dist/lenis.css";
 import CookieConsent from "@/components/privacy/cookie-consent";
 import { siteUrl } from "@/lib/site";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const manrope = Manrope({
+  variable: "--font-manrope-sans",
   subsets: ["latin"],
 });
 
@@ -67,7 +63,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${manrope.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <MotionProvider />

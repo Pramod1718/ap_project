@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -10,6 +10,7 @@ gsap.registerPlugin(ScrollTrigger);
 
 export function MotionProvider() {
   const pathname = usePathname();
+  const initialPathnameRef = useRef(pathname);
 
   useEffect(() => {
     const lenis = new Lenis({
@@ -33,49 +34,88 @@ export function MotionProvider() {
   }, []);
 
   useEffect(() => {
-    if (pathname !== "/") return;
+    if (pathname === initialPathnameRef.current) return;
 
     const media = gsap.matchMedia();
     let startFrame = 0;
+    let refreshFrame = 0;
+
     media.add("(prefers-reduced-motion: no-preference)", () => {
-      startFrame = requestAnimationFrame(() => {
-        document.documentElement.classList.add("gsap-motion-ready");
+      if (pathname === "/") {
+        startFrame = requestAnimationFrame(() => {
+          document.documentElement.classList.add("gsap-motion-ready");
 
-        gsap.fromTo(
-          "[data-gsap-intro]",
-          { autoAlpha: 0, y: 24 },
-          {
-            autoAlpha: 1,
-            clearProps: "transform,visibility,opacity",
-            duration: 0.8,
-            ease: "power3.out",
-            stagger: 0.14,
-          },
-        );
+          gsap.fromTo(
+            "[data-gsap-intro]",
+            { autoAlpha: 0, y: 20 },
+            {
+              autoAlpha: 1,
+              clearProps: "transform,visibility,opacity",
+              duration: 0.72,
+              ease: "power3.out",
+              stagger: 0.1,
+            },
+          );
+          gsap.fromTo(
+            "[data-gsap-image]",
+            { clipPath: "inset(0 100% 0 0)" },
+            {
+              clipPath: "inset(0 0% 0 0)",
+              clearProps: "clipPath",
+              duration: 0.9,
+              delay: 0.2,
+              ease: "power2.out",
+            },
+          );
 
+          gsap.utils
+            .toArray<HTMLElement>("[data-gsap-reveal]")
+            .forEach((element) => {
+              gsap.fromTo(
+                element,
+                { autoAlpha: 0, y: 22 },
+                {
+                  autoAlpha: 1,
+                  clearProps: "transform,visibility,opacity",
+                  duration: 0.62,
+                  ease: "power3.out",
+                  scrollTrigger: {
+                    once: true,
+                    start: "top 88%",
+                    trigger: element,
+                  },
+                },
+              );
+            });
+        });
+      } else if (
+        pathname === "/customer/dashboard" ||
+        pathname === "/staff/dashboard"
+      ) {
         gsap.utils
-          .toArray<HTMLElement>("[data-gsap-reveal]")
-          .forEach((element) => {
+          .toArray<HTMLElement>("[data-gsap-dashboard]")
+          .forEach((element, index) => {
             gsap.fromTo(
               element,
-              { autoAlpha: 0, y: 28 },
+              { autoAlpha: 0, y: 16 },
               {
                 autoAlpha: 1,
                 clearProps: "transform,visibility,opacity",
-                duration: 0.7,
-                ease: "power3.out",
+                duration: 0.48,
+                delay: index * 0.045,
+                ease: "power2.out",
                 scrollTrigger: {
                   once: true,
-                  start: "top 88%",
+                  start: "top 92%",
                   trigger: element,
                 },
               },
             );
           });
-      });
+      }
     });
 
-    const refreshFrame = requestAnimationFrame(() => ScrollTrigger.refresh());
+    refreshFrame = requestAnimationFrame(() => ScrollTrigger.refresh());
 
     return () => {
       cancelAnimationFrame(refreshFrame);

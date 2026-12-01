@@ -3,7 +3,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { AnimatedNumber } from "@/components/ui/animated-number";
+import { StaffDashboardSkeleton } from "@/components/ui/skeleton";
 
 type TaskStatus = "pending" | "accepted" | "collected" | "cancelled";
 type CollectionCounter = "Counter 1" | "Counter 2" | "Counter 3";
@@ -17,6 +20,7 @@ type StaffTask = {
   collection_counter: CollectionCounter | null;
   requested_at: string;
   accepted_at: string | null;
+  collected_at: string | null;
   cart_items: {
     quantity: number;
     price_at_addition: number;
@@ -50,22 +54,6 @@ const notificationStatuses = new Set<TaskStatus>([
   "cancelled",
 ]);
 
-function BellIcon() {
-  return (
-    <svg
-      className="h-5 w-5"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      aria-hidden="true"
-    >
-      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-      <path d="M10 21h4" />
-    </svg>
-  );
-}
-
 export default function StaffDashboard() {
   const supabase = createClient();
   const router = useRouter();
@@ -91,9 +79,9 @@ export default function StaffDashboard() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [notifications, setNotifications] = useState<StaffNotification[]>([]);
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationError, setNotificationError] = useState("");
   const [focusedTaskId, setFocusedTaskId] = useState<string | null>(null);
+  const [now, setNow] = useState(0);
   const taskStatusesRef = useRef(new Map<string, TaskStatus>());
   const initializedTaskStatusesRef = useRef(false);
   const seenNotificationIdsRef = useRef(new Set<string>());
@@ -157,6 +145,7 @@ export default function StaffDashboard() {
         collection_counter,
         requested_at,
         accepted_at,
+        collected_at,
         cart_items (
           quantity,
           price_at_addition,
@@ -223,6 +212,15 @@ export default function StaffDashboard() {
 
     if (showLoading) setLoading(false);
   }, [router, supabase]);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setNow(Date.now()));
+    const interval = window.setInterval(() => setNow(Date.now()), 60000);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearInterval(interval);
+    };
+  }, []);
 
   const loadDashboard = useCallback(async (showLoading = true) => {
     if (dashboardLoadInFlightRef.current) {
@@ -573,7 +571,7 @@ export default function StaffDashboard() {
       setError(rpcError.message);
     } else {
       setMessage("Task accepted successfully.");
-      await loadDashboard();
+      await loadDashboard(false);
     }
 
     setAcceptingId(null);
@@ -678,362 +676,110 @@ export default function StaffDashboard() {
     }
   }
 
-  const focusedTask = tasks.find((task) => task.id === focusedTaskId);
-  const availableTasks = tasks.filter(
-    (task) =>
-      task.status === "pending" &&
-      task.assigned_staff_id === null &&
-      task.id !== focusedTaskId
+  const dayStart = new Date();
+  dayStart.setHours(0, 0, 0, 0);
+  const dayStartTime = dayStart.getTime();
+  const tasksToday = tasks.filter(
+    (task) => new Date(task.requested_at).getTime() >= dayStartTime
   );
-
+  const collectedToday = tasks.filter(
+    (task) =>
+      task.status === "collected" &&
+      task.collected_at !== null &&
+      new Date(task.collected_at).getTime() >= dayStartTime
+  );
+  const pendingTasks = tasks.filter((task) => task.status === "pending");
+  const activeTasks = tasks.filter(
+    (task) => task.status === "pending" || task.status === "accepted"
+  );
+  const averageWaitMinutes =
+    now > 0 && pendingTasks.length > 0
+      ? Math.round(
+          pendingTasks.reduce(
+            (total, task) =>
+              total +
+              Math.max(
+                0,
+                (now - new Date(task.requested_at).getTime()) / 60000
+              ),
+            0
+          ) / pendingTasks.length
+        )
+      : 0;
+  const priorityTasks = pendingTasks.filter(
+    (task) =>
+      now > 0 &&
+      now - new Date(task.requested_at).getTime() >= 5 * 60 * 1000
+  );
+  const availableTasks = tasks.filter(
+    (task) => task.status === "pending" && task.assigned_staff_id === null
+  );
   const myTasks = tasks.filter(
     (task) =>
       task.status === "accepted" &&
-      (staffRole === "admin" || task.assigned_staff_id === staffId) &&
-      task.id !== focusedTaskId
+      (staffRole === "admin" || task.assigned_staff_id === staffId)
   );
-
-  const completedTasks = tasks.filter(
-    (task) =>
-      (task.status === "collected" || task.status === "cancelled") &&
-      task.id !== focusedTaskId
+  const closedTasks = tasks.filter(
+    (task) => task.status === "collected" || task.status === "cancelled"
   );
+  const queueTasks = [
+    ...[...availableTasks, ...myTasks].sort(
+      (left, right) =>
+        new Date(left.requested_at).getTime() -
+        new Date(right.requested_at).getTime()
+    ),
+    ...closedTasks.slice(0, 4),
+  ];
+  const focusedTask = tasks.find((task) => task.id === focusedTaskId);
+  if (focusedTask && !queueTasks.some((task) => task.id === focusedTask.id)) {
+    queueTasks.push(focusedTask);
+  }
 
-  function renderTaskCard({
-    task,
-    showAccept = false,
-  }: {
-    task: StaffTask;
-    showAccept?: boolean;
-  }) {
-    const item = task.cart_items;
-    const product = item?.products;
+  function getNotificationTitle(notification: StaffNotification) {
+    if (notification.status === "pending") return "New task assigned";
+    if (notification.status === "accepted") return "Task accepted";
+    if (notification.status === "collected") return "Product collected";
+    return "Task cancelled";
+  }
 
-    return (
-      <div
-        id={`task-${task.id}`}
-        className="scroll-mt-6 rounded-2xl border border-[#B6A58A]/50 bg-white p-5 shadow-sm"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm font-semibold text-[#355E3B]">
-            Customer: {customers[task.customer_id] || "Customer"}
-          </span>
-
-          <span className="rounded-full bg-[#F7F5EE] px-3 py-1 text-xs font-semibold text-[#173B2F]">
-            {task.status.toUpperCase()}
-          </span>
-        </div>
-
-        <h3 className="mt-4 text-lg font-bold text-[#173B2F]">
-          {product?.name || "Product"}
-        </h3>
-
-        {product?.brand && (
-          <p className="mt-1 text-sm text-gray-500">
-            Brand: {product.brand}
-          </p>
-        )}
-
-        <div className="mt-3 space-y-1 text-sm text-gray-600">
-          <p data-numeric>Barcode: {product?.barcode || "Not available"}</p>
-          <p data-numeric>Quantity: {item?.quantity ?? "N/A"}</p>
-          <p>
-            Requested: {new Date(task.requested_at).toLocaleString()}
-          </p>
-        </div>
-
-        <div className="mt-4 rounded-xl border border-[#B6A58A]/50 bg-[#F7F5EE] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-[#173B2F]">
-              Collection counter
-            </p>
-            <p className="rounded-full bg-white px-3 py-1 text-sm font-semibold text-[#355E3B]">
-              {task.collection_counter || "Not assigned"}
-            </p>
-          </div>
-
-          {task.status === "accepted" &&
-            (staffRole === "admin" ||
-              task.assigned_staff_id === staffId) && (
-              <>
-                <label
-                  htmlFor={`collection-counter-${task.id}`}
-                  className="mt-3 block text-sm font-medium text-[#173B2F]"
-                >
-                  Assign or change counter
-                </label>
-                <select
-                  id={`collection-counter-${task.id}`}
-                  value={
-                    counterSelections[task.id] ??
-                    task.collection_counter ??
-                    ""
-                  }
-                  onChange={(event) => {
-                    const value = event.currentTarget.value;
-                    if (
-                      value === "Counter 1" ||
-                      value === "Counter 2" ||
-                      value === "Counter 3"
-                    ) {
-                      setCounterSelections((current) => ({
-                        ...current,
-                        [task.id]: value,
-                      }));
-                    }
-                  }}
-                  aria-describedby={`collection-counter-help-${task.id}`}
-                  className="mt-2 min-h-11 w-full rounded-lg border border-[#B6A58A] bg-white px-3 text-sm text-[#173B2F]"
-                >
-                  <option value="">Choose a counter</option>
-                  <option value="Counter 1">Counter 1</option>
-                  <option value="Counter 2">Counter 2</option>
-                  <option value="Counter 3">Counter 3</option>
-                </select>
-                <button
-                  type="button"
-                  onClick={() => void assignCounter(task.id)}
-                  disabled={
-                    assigningCounterTaskId !== null ||
-                    !(counterSelections[task.id] ?? task.collection_counter)
-                  }
-                  className="mt-3 w-full rounded-lg bg-[#355E3B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {assigningCounterTaskId === task.id
-                    ? "Saving counter..."
-                    : "Save assignment"}
-                </button>
-                <p
-                  id={`collection-counter-help-${task.id}`}
-                  className="mt-2 text-xs leading-5 text-[#6B756C]"
-                >
-                  Assignments are saved to this accepted task.
-                </p>
-              </>
-            )}
-
-          {task.status === "pending" && (
-            <p className="mt-2 text-xs leading-5 text-[#6B756C]">
-              Accept this task before assigning a counter.
-            </p>
-          )}
-
-          {task.status === "accepted" &&
-            staffRole !== "admin" &&
-            task.assigned_staff_id !== staffId && (
-              <p className="mt-2 text-xs leading-5 text-[#6B756C]">
-                Only the assigned staff member or an admin can change this
-                counter.
-              </p>
-            )}
-
-          {counterFeedback[task.id]?.text && (
-            <p
-              role={
-                counterFeedback[task.id].type === "error"
-                  ? "alert"
-                  : "status"
-              }
-              className={`mt-3 text-sm ${
-                counterFeedback[task.id].type === "error"
-                  ? "text-red-700"
-                  : "text-[#355E3B]"
-              }`}
-            >
-              {counterFeedback[task.id].text}
-            </p>
-          )}
-        </div>
-
-        {showAccept && (
-          <button
-            onClick={() => acceptTask(task.id)}
-            disabled={acceptingId !== null}
-            className="mt-5 w-full rounded-xl bg-[#355E3B] px-4 py-3 font-semibold text-white transition hover:bg-[#173B2F] disabled:opacity-50"
-          >
-            {acceptingId === task.id ? "Accepting..." : "Accept Task"}
-          </button>
-        )}
-      </div>
-    );
+  function getTime(value: string) {
+    return new Date(value).toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   }
 
   if (loading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-[#F7F5EE]">
-        <p className="text-[#173B2F]">Loading dashboard...</p>
-      </main>
-    );
+    return <StaffDashboardSkeleton />;
   }
 
   return (
-    <main className="min-h-screen bg-[#F7F5EE] px-4 py-8 sm:px-8">
-      <div className="mx-auto max-w-6xl">
-
-        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold text-[#A68A45]">
-              POCKETMART STAFF
-            </p>
-            <h1 className="mt-1 text-3xl font-bold text-[#173B2F]">
-              Staff Dashboard
-            </h1>
-            <p className="mt-2 text-gray-600">
-              Welcome, {staffName}
-            </p>
+    <main className="pm-staff-shell">
+      <header className="pm-staff-header">
+        <div className="pm-staff-header-inner">
+          <div className="pm-staff-brand">
+            <Link href="/staff/dashboard">PocketMart</Link>
+            <span>STAFF OPERATIONS</span>
           </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href="/staff/scanner"
-              className="rounded-xl bg-[#355E3B] px-5 py-3 font-semibold text-white transition hover:bg-[#173B2F]"
-            >
-              Scan Product
-            </a>
-
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setNotificationsOpen((open) => !open)}
-                aria-label={`Notifications${unreadNotificationCount > 0 ? `, ${unreadNotificationCount} unread` : ""}`}
-                aria-expanded={notificationsOpen}
-                aria-controls="staff-notification-panel"
-                className="relative flex h-12 w-12 items-center justify-center rounded-xl border border-[#B6A58A] bg-white text-[#173B2F] transition hover:bg-[#F7F5EE] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#355E3B]"
-              >
-                <BellIcon />
-                {unreadNotificationCount > 0 && (
-                  <span className="absolute -right-2 -top-2 flex min-h-5 min-w-5 items-center justify-center rounded-full bg-[#A68A45] px-1 text-[11px] font-bold text-white">
-                    {unreadNotificationCount > 99
-                      ? "99+"
-                      : unreadNotificationCount}
-                  </span>
-                )}
-              </button>
-
-              {notificationsOpen && (
-                <section
-                  id="staff-notification-panel"
-                  aria-label="Notifications"
-                  className="absolute right-0 top-full z-50 mt-2 w-[min(90vw,24rem)] overflow-hidden rounded-2xl border border-[#B6A58A]/60 bg-white shadow-xl"
-                >
-                  <div className="flex items-center justify-between gap-3 border-b border-[#B6A58A]/30 px-4 py-3">
-                    <div>
-                      <h2 className="font-bold text-[#173B2F]">Notifications</h2>
-                      <p className="text-xs text-[#6B756C]">
-                        {unreadNotificationCount} unread
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setNotifications((current) =>
-                            current.map((notification) => ({
-                              ...notification,
-                              read: true,
-                            }))
-                          )
-                        }
-                        disabled={unreadNotificationCount === 0}
-                        className="text-xs font-semibold text-[#355E3B] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        Mark all read
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setNotificationsOpen(false)}
-                        aria-label="Close notifications"
-                        className="rounded-lg px-2 py-1 text-lg leading-none text-[#6B756C] hover:bg-[#F7F5EE]"
-                      >
-                        {"\u00D7"}
-                      </button>
-                    </div>
-                  </div>
-
-                  {notificationError && (
-                    <p
-                      role="status"
-                      className="border-b border-[#B6A58A]/25 bg-[#F7F5EE] px-4 py-2 text-xs text-[#6B756C]"
-                    >
-                      {notificationError}
-                    </p>
-                  )}
-
-                  <div className="max-h-[min(65vh,28rem)] overflow-y-auto">
-                    {notifications.length === 0 ? (
-                      <p className="px-5 py-8 text-center text-sm text-[#6B756C]">
-                        You&apos;re all caught up. New task updates will appear here.
-                      </p>
-                    ) : (
-                      <ul className="divide-y divide-[#B6A58A]/25">
-                        {notifications.map((notification) => (
-                          <li
-                            key={notification.id}
-                            className={`relative px-4 py-3 ${
-                              notification.read ? "bg-white" : "bg-[#F7F5EE]/70"
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => {
-                                markNotificationRead(notification.id);
-                                setNotificationsOpen(false);
-                                setFocusedTaskId(notification.taskId);
-                                router.push(
-                                  `/staff/dashboard#task-${notification.taskId}`
-                                );
-                              }}
-                              className="block w-full pr-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#355E3B]"
-                            >
-                              <span className="flex items-start justify-between gap-3">
-                                <span className="font-semibold text-[#173B2F]">
-                                  {notification.productName}
-                                </span>
-                                <span
-                                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                                    notification.status === "cancelled"
-                                      ? "bg-red-50 text-red-700"
-                                      : notification.status === "accepted"
-                                        ? "bg-blue-50 text-blue-700"
-                                        : "bg-[#355E3B]/10 text-[#355E3B]"
-                                  }`}
-                                >
-                                  {notification.status}
-                                </span>
-                              </span>
-                              <span className="mt-1 block text-sm text-[#6B756C]">
-                                Customer: {notification.customerName}
-                              </span>
-                              <time
-                                dateTime={notification.createdAt}
-                                className="mt-1 block text-xs text-[#8A8F88]"
-                              >
-                                {new Date(notification.createdAt).toLocaleString()}
-                              </time>
-                            </button>
-                            {!notification.read && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  markNotificationRead(notification.id)
-                                }
-                                className="mt-2 text-xs font-semibold text-[#355E3B] hover:underline"
-                              >
-                                Mark as read
-                              </button>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </section>
-              )}
-            </div>
-
+          <div className="pm-staff-shift-summary">
+            <span>All collection counters</span>
+            <span>{activeTasks.length} active requests</span>
+            <span>
+              Average wait: {now > 0 ? `${averageWaitMinutes} min` : "—"}
+            </span>
+          </div>
+          <div className="pm-staff-header-actions">
+            <Link href="/staff/scanner" className="pm-staff-scan-link">
+              Scan &amp; Verify
+            </Link>
             <button
+              type="button"
               onClick={async () => {
-                await supabase.auth.signOut();
+                const { error: signOutError } = await supabase.auth.signOut();
+                if (signOutError) {
+                  setError(signOutError.message);
+                  return;
+                }
                 setNotifications([]);
                 seenNotificationIdsRef.current.clear();
                 notificationTaskIdsRef.current.clear();
@@ -1044,124 +790,322 @@ export default function StaffDashboard() {
                 }
                 router.replace("/staff/login");
               }}
-              className="rounded-xl border border-[#B6A58A] px-5 py-3 font-semibold text-[#173B2F] hover:bg-white"
+              className="pm-staff-logout"
             >
               Logout
             </button>
           </div>
-        </header>
-
-        {error && (
-          <div className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">
-            {error}
-          </div>
-        )}
-
-        {message && (
-          <div className="mb-5 rounded-xl bg-green-50 p-4 text-sm text-green-700">
-            {message}
-          </div>
-        )}
-
-        {focusedTask && (
-          <section className="mb-8">
-            <h2 className="mb-4 text-xl font-bold text-[#173B2F]">
-              Selected Task
-            </h2>
-            {renderTaskCard({ task: focusedTask })}
-          </section>
-        )}
-
-        <section className="mb-10">
-          <div className="mb-5 flex items-center justify-between">
-            <h2 className="text-xl font-bold text-[#173B2F]">
-              Available Tasks
-            </h2>
-            <span className="rounded-full bg-[#A68A45]/15 px-3 py-1 text-sm font-semibold text-[#173B2F]">
-              {availableTasks.length}
-            </span>
-          </div>
-
-          {availableTasks.length === 0 ? (
-            <div className="rounded-2xl border border-[#B6A58A]/40 bg-white p-8 text-center text-gray-500">
-              No new tasks available right now.
-            </div>
-          ) : (
-            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {availableTasks.map((task) => (
-                <div key={task.id}>
-                  {renderTaskCard({ task, showAccept: true })}
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section>
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-bold text-[#173B2F]">
-              {staffRole === "admin" ? "Accepted Tasks" : "My Accepted Tasks"}
-            </h2>
-
-            <div className="flex items-center gap-3">
-              <span className="rounded-full bg-[#355E3B]/10 px-3 py-1 text-sm font-semibold text-[#173B2F]">
-                {myTasks.length}
-              </span>
-
-              <a
-                href="/staff/scanner"
-                className="rounded-xl border border-[#355E3B] px-4 py-2 text-sm font-semibold text-[#355E3B] transition hover:bg-white"
-              >
-                Open Scanner
-              </a>
-            </div>
-          </div>
-
-          {myTasks.length === 0 ? (
-            <div className="rounded-2xl border border-[#B6A58A]/40 bg-white p-8 text-center text-gray-500">
-              You have not accepted any tasks yet.
-            </div>
-          ) : (
-            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {myTasks.map((task) => (
-                <div key={task.id}>{renderTaskCard({ task })}</div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="mt-10">
-          <div className="mb-5 flex items-center justify-between">
-            <h2 className="text-xl font-bold text-[#173B2F]">
-              Recently Completed Tasks
-            </h2>
-            <span className="rounded-full bg-[#355E3B]/10 px-3 py-1 text-sm font-semibold text-[#173B2F]">
-              {completedTasks.length}
-            </span>
-          </div>
-
-          {completedTasks.length === 0 ? (
-            <div className="rounded-2xl border border-[#B6A58A]/40 bg-white p-8 text-center text-gray-500">
-              No completed or cancelled tasks yet.
-            </div>
-          ) : (
-            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {completedTasks.map((task) => (
-                <div key={task.id}>{renderTaskCard({ task })}</div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <div className="mt-8 text-center">
-          <button
-            onClick={() => void loadDashboard()}
-            className="rounded-xl border border-[#355E3B] px-6 py-3 font-semibold text-[#355E3B] hover:bg-white"
-          >
-            Refresh Tasks
-          </button>
         </div>
+      </header>
 
+      <div className="pm-staff-content">
+        <section data-gsap-dashboard className="pm-staff-page-heading">
+          <div>
+            <p className="pm-staff-eyebrow">COLLECTION DESK</p>
+            <h1>Good shift, {staffName}.</h1>
+            <p>Review incoming requests and prepare each collection accurately.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadDashboard(false)}
+            className="pm-staff-refresh"
+          >
+            Refresh queue
+          </button>
+        </section>
+
+        {(error || message) && (
+          <div
+            role={error ? "alert" : "status"}
+            className={`pm-staff-feedback ${error ? "is-error" : ""}`}
+          >
+            {error || message}
+          </div>
+        )}
+
+        <section data-gsap-dashboard className="pm-staff-stat-grid">
+          <article className="pm-staff-stat-card">
+            <span>Tasks today</span>
+            <strong><AnimatedNumber value={tasksToday.length} /></strong>
+            <p>Requests received since store opening</p>
+          </article>
+          <article className="pm-staff-stat-card">
+            <span>Collected</span>
+            <strong><AnimatedNumber value={collectedToday.length} /></strong>
+            <p>Completed today</p>
+          </article>
+          <article className="pm-staff-stat-card">
+            <span>Pending</span>
+            <strong><AnimatedNumber value={pendingTasks.length} /></strong>
+            <p>Waiting for staff acceptance</p>
+          </article>
+        </section>
+
+        <section data-gsap-dashboard className="pm-staff-scan-panel">
+          <div>
+            <p className="pm-staff-eyebrow">PICKUP VERIFICATION</p>
+            <h2>Scan &amp; verify</h2>
+            <p>
+              Match each accepted task to the product barcode before handing it
+              over.
+            </p>
+          </div>
+          <Link href="/staff/scanner">Open scanner</Link>
+        </section>
+
+        <div className="pm-staff-workspace">
+          <section
+            data-gsap-dashboard
+            aria-labelledby="staff-queue-title"
+            className="pm-staff-queue-panel"
+          >
+            <div className="pm-staff-panel-heading">
+              <div>
+                <p className="pm-staff-eyebrow">LIVE QUEUE</p>
+                <h2 id="staff-queue-title">Collection requests</h2>
+              </div>
+              <span>{activeTasks.length} active</span>
+            </div>
+            <div className="pm-staff-table-scroll" tabIndex={0}>
+              <table className="pm-staff-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Order / task ID</th>
+                    <th scope="col">Product</th>
+                    <th scope="col">Items</th>
+                    <th scope="col">Aisle / location</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {queueTasks.map((task) => {
+                    const item = task.cart_items;
+                    const product = item?.products;
+                    const isAssignedToStaff =
+                      staffRole === "admin" ||
+                      task.assigned_staff_id === staffId;
+
+                    return (
+                      <tr
+                        key={task.id}
+                        id={`task-${task.id}`}
+                        className={
+                          focusedTaskId === task.id ? "is-focused" : undefined
+                        }
+                      >
+                        <td>
+                          <strong>
+                            {task.id.slice(0, 8).toUpperCase()}
+                          </strong>
+                          <span>
+                            {customers[task.customer_id] || "Customer"}
+                          </span>
+                        </td>
+                        <td>
+                          <strong>{product?.name || "Product"}</strong>
+                          {product?.brand && <span>{product.brand}</span>}
+                        </td>
+                        <td data-numeric>{item?.quantity ?? "—"}</td>
+                        <td className="pm-staff-location">Not recorded</td>
+                        <td>
+                          <span className={`pm-staff-status is-${task.status}`}>
+                            {task.status}
+                          </span>
+                        </td>
+                        <td>
+                          {task.status === "pending" &&
+                          task.assigned_staff_id === null ? (
+                            <button
+                              type="button"
+                              onClick={() => void acceptTask(task.id)}
+                              disabled={acceptingId !== null}
+                              className="pm-staff-row-action"
+                            >
+                              {acceptingId === task.id
+                                ? "Accepting..."
+                                : "Accept task"}
+                            </button>
+                          ) : task.status === "accepted" &&
+                            isAssignedToStaff ? (
+                            <div className="pm-staff-row-controls">
+                              <Link
+                                href="/staff/scanner"
+                                className="pm-staff-row-action"
+                              >
+                                Scan &amp; verify
+                              </Link>
+                              <label
+                                className="sr-only"
+                                htmlFor={`collection-counter-${task.id}`}
+                              >
+                                Collection counter for request{" "}
+                                {task.id.slice(0, 8)}
+                              </label>
+                              <select
+                                id={`collection-counter-${task.id}`}
+                                value={
+                                  counterSelections[task.id] ??
+                                  task.collection_counter ??
+                                  ""
+                                }
+                                onChange={(event) => {
+                                  const value = event.currentTarget.value;
+                                  if (
+                                    value === "Counter 1" ||
+                                    value === "Counter 2" ||
+                                    value === "Counter 3"
+                                  ) {
+                                    setCounterSelections((current) => ({
+                                      ...current,
+                                      [task.id]: value,
+                                    }));
+                                  }
+                                }}
+                              >
+                                <option value="">Assign counter</option>
+                                <option value="Counter 1">Counter 1</option>
+                                <option value="Counter 2">Counter 2</option>
+                                <option value="Counter 3">Counter 3</option>
+                              </select>
+                              <button
+                                type="button"
+                                onClick={() => void assignCounter(task.id)}
+                                disabled={
+                                  assigningCounterTaskId !== null ||
+                                  !(counterSelections[task.id] ??
+                                    task.collection_counter)
+                                }
+                                className="pm-staff-row-secondary"
+                              >
+                                {assigningCounterTaskId === task.id
+                                  ? "Saving..."
+                                  : "Save counter"}
+                              </button>
+                              {counterFeedback[task.id]?.text && (
+                                <span
+                                  role={
+                                    counterFeedback[task.id].type === "error"
+                                      ? "alert"
+                                      : "status"
+                                  }
+                                  className={
+                                    counterFeedback[task.id].type === "error"
+                                      ? "pm-staff-action-error"
+                                      : "pm-staff-action-success"
+                                  }
+                                >
+                                  {counterFeedback[task.id].text}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="pm-staff-no-action">
+                              {task.status === "accepted"
+                                ? "Assigned to another team member"
+                                : task.status === "collected"
+                                  ? "Verified and collected"
+                                  : "No action"}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {queueTasks.length === 0 && (
+              <p className="pm-staff-empty">
+                No collection requests are waiting right now.
+              </p>
+            )}
+            <p className="pm-staff-table-note">
+              Requests are tracked per product. The database does not currently
+              include an aisle location or a separate order number.
+            </p>
+          </section>
+
+          <aside
+            data-gsap-dashboard
+            aria-labelledby="staff-notifications-title"
+            className="pm-staff-notifications"
+          >
+            <div className="pm-staff-panel-heading">
+              <div>
+                <p className="pm-staff-eyebrow">REALTIME</p>
+                <h2 id="staff-notifications-title">Notifications</h2>
+              </div>
+              <span>{unreadNotificationCount} unread</span>
+            </div>
+            {notificationError && (
+              <p role="status" className="pm-staff-notification-error">
+                {notificationError}
+              </p>
+            )}
+            {priorityTasks.length > 0 && (
+              <div className="pm-staff-priority">
+                <strong>Response target exceeded</strong>
+                <p>
+                  {priorityTasks.length} pending{" "}
+                  {priorityTasks.length === 1 ? "request has" : "requests have"}{" "}
+                  waited at least five minutes.
+                </p>
+              </div>
+            )}
+            {notifications.length === 0 ? (
+              <p className="pm-staff-notification-empty">
+                New assignments and task updates will appear here.
+              </p>
+            ) : (
+              <ul className="pm-staff-notification-list">
+                {notifications.slice(0, 8).map((notification) => (
+                  <li
+                    key={notification.id}
+                    className={notification.read ? "" : "is-unread"}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        markNotificationRead(notification.id);
+                        setFocusedTaskId(notification.taskId);
+                        document
+                          .getElementById(`task-${notification.taskId}`)
+                          ?.scrollIntoView({
+                            behavior: "smooth",
+                            block: "center",
+                          });
+                      }}
+                    >
+                      <strong>{getNotificationTitle(notification)}</strong>
+                      <span>{notification.productName}</span>
+                      <span>
+                        {notification.customerName} ·{" "}
+                        {getTime(notification.createdAt)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {unreadNotificationCount > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setNotifications((current) =>
+                    current.map((notification) => ({
+                      ...notification,
+                      read: true,
+                    }))
+                  )
+                }
+                className="pm-staff-mark-read"
+              >
+                Mark all read
+              </button>
+            )}
+          </aside>
+        </div>
       </div>
     </main>
   );

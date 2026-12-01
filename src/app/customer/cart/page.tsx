@@ -647,10 +647,10 @@ export default function CustomerCartPage() {
 
   if (accessLoading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#F7F5EE] px-4">
-        <p className="font-medium text-[#173B2F]">
-          Checking your shopping session...
-        </p>
+      <main className="min-h-screen bg-[#F7F5EE] px-4 py-6 sm:py-10">
+        <div className="mx-auto max-w-5xl">
+          <CartSkeleton />
+        </div>
       </main>
     );
   }

@@ -10,6 +10,11 @@ import {
   Html5QrcodeSupportedFormats,
 } from "html5-qrcode";
 import { createClient } from "@/lib/supabase/client";
+import {
+  CartItemsSkeleton,
+  ProductCardSkeleton,
+  ScannerSkeleton,
+} from "@/components/ui/skeleton";
 
 type Product = {
   id: string;
@@ -605,13 +610,7 @@ export default function ScanPage() {
     .reduce((sum, item) => sum + item.quantity, 0);
 
   if (!accessReady) {
-    return (
-      <main className="min-h-screen flex items-center justify-center bg-[#F7F5EE]">
-        <p className="text-[#173B2F] font-medium">
-          Checking your shopping session...
-        </p>
-      </main>
-    );
+    return <ScannerSkeleton label="Verifying your shopping session" />;
   }
 
   return (
@@ -666,11 +665,7 @@ export default function ScanPage() {
             </button>
           )}
 
-          {loading && (
-            <p className="mt-5 text-center font-medium text-[#355E3B]">
-              Searching for product...
-            </p>
-          )}
+          {loading && !product && <ProductCardSkeleton />}
 
           {message && (
             <div className="mt-5 rounded-xl border border-[#B6A58A]/50 bg-[#F7F5EE] p-4 text-center text-sm text-[#173B2F]">
@@ -785,9 +780,7 @@ export default function ScanPage() {
           </div>
 
           {cartLoading ? (
-            <p className="mt-6 text-center text-gray-500">
-              Loading your cart...
-            </p>
+            <CartItemsSkeleton />
           ) : cart.length === 0 ? (
             <p className="mt-6 rounded-xl bg-[#F7F5EE] p-6 text-center text-gray-600">
               Your cart is empty. Scan a product to get started.

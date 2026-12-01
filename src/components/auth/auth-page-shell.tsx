@@ -8,6 +8,13 @@ type AuthPageShellProps = {
   welcomeText: string;
   footerText: string;
   signupMode?: boolean;
+  customerMode?: boolean;
+  peelingTo?: "login" | "signup" | null;
+  modeSwitch?: {
+    label: string;
+    disabled: boolean;
+    onClick: () => void;
+  };
   children: ReactNode;
 };
 
@@ -53,10 +60,15 @@ export default function AuthPageShell({
   welcomeText,
   footerText,
   signupMode = false,
+  customerMode = false,
+  peelingTo = null,
+  modeSwitch,
   children,
 }: AuthPageShellProps) {
   return (
-    <main className="pm-auth-page">
+    <main
+      className={`pm-auth-page ${customerMode ? "pm-auth-customerShell" : ""}`}
+    >
       <header className="pm-auth-topbar">
         <Link href="/" aria-label="PocketMart home" className="pm-auth-brand">
           <span className="pm-auth-brandMark">
@@ -84,7 +96,16 @@ export default function AuthPageShell({
         </div>
 
         <div
-          className={`pm-auth-authCard ${signupMode ? "pm-auth-authCardSignup" : ""}`}
+          className={[
+            "pm-auth-authCard",
+            signupMode ? "pm-auth-authCardSignup" : "",
+            customerMode ? "pm-auth-customerCard" : "",
+            peelingTo ? "pm-auth-cardPeeling" : "",
+            peelingTo === "signup" ? "pm-auth-cardPeelingToSignup" : "",
+            peelingTo === "login" ? "pm-auth-cardPeelingToLogin" : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
         >
           <div className="pm-auth-blade">
             <div className="pm-auth-welcomeContent">
@@ -102,6 +123,26 @@ export default function AuthPageShell({
               <span className="pm-auth-welcomeAccent" />
             </div>
           </div>
+
+          {modeSwitch && (
+            <>
+              <div className="pm-auth-pagePeel" aria-hidden="true" />
+              <button
+                type="button"
+                className={`pm-auth-cornerSwitch ${
+                  signupMode
+                    ? "pm-auth-cornerSwitchTopLeft"
+                    : "pm-auth-cornerSwitchBottomRight"
+                }`}
+                aria-label={`Switch to ${modeSwitch.label}`}
+                onClick={modeSwitch.onClick}
+                disabled={modeSwitch.disabled}
+              >
+                <span className="pm-auth-cornerFold" aria-hidden="true" />
+                <span className="pm-auth-cornerLabel">{modeSwitch.label}</span>
+              </button>
+            </>
+          )}
 
           {children}
         </div>
