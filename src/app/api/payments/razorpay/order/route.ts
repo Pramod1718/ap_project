@@ -95,12 +95,11 @@ export async function POST(request: Request) {
     const { data: existingPayment, error: existingError } =
       await admin
         .from("payments")
-        .select("provider_order_id, amount, currency")
+        .select("id, provider_order_id, amount, currency")
         .eq("bill_id", bill.id)
         .eq("provider", "razorpay")
         .eq("payment_channel", "online")
         .eq("status", "pending")
-        .not("provider_order_id", "is", null)
         .maybeSingle();
 
     if (existingError) {
@@ -112,7 +111,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (existingPayment?.provider_order_id) {
+    if (existingPayment) {
       if (
         Number(existingPayment.amount) !== amountRupees ||
         existingPayment.currency !== "INR"
@@ -123,15 +122,28 @@ export async function POST(request: Request) {
         );
       }
 
-      return NextResponse.json({
+      if (existingPayment.provider_order_id) {
+        return NextResponse.json({
+          keyId,
+          orderId: existingPayment.provider_order_id,
+          amount: amountPaise,
+          currency: "INR",
+          billId: bill.id,
+          billNumber: bill.bill_number,
+        });
+      }
+
+    }
+
+    const responseForOrder = (orderId: string) =>
+      NextResponse.json({
         keyId,
-        orderId: existingPayment.provider_order_id,
+        orderId,
         amount: amountPaise,
         currency: "INR",
         billId: bill.id,
         billNumber: bill.bill_number,
       });
-    }
 
     // 6. Create a new Razorpay order.
     const razorpay = new Razorpay({
@@ -149,10 +161,58 @@ export async function POST(request: Request) {
       },
     });
 
-    // 7. Save the pending payment in Supabase.
-    const { error: insertError } = await admin
-      .from("payments")
-      .insert({
+    // 7. Claim the order using the database's per-bill unique constraint.
+    if (existingPayment) {
+      const { data: claimedPayment, error: claimError } = await admin
+        .from("payments")
+        .update({ provider_order_id: order.id })
+        .eq("id", existingPayment.id)
+        .is("provider_order_id", null)
+        .select("provider_order_id")
+        .maybeSingle();
+
+      if (claimError) {
+        console.error("Pending payment order update failed:", claimError);
+        return NextResponse.json(
+          { error: "Unable to save payment order. Please try again." },
+          { status: 500 }
+        );
+      }
+
+      if (claimedPayment?.provider_order_id) {
+        return responseForOrder(claimedPayment.provider_order_id);
+      }
+
+      const { data: concurrentPayment, error: concurrentLookupError } =
+        await admin
+          .from("payments")
+          .select("provider_order_id, amount, currency")
+          .eq("bill_id", bill.id)
+          .eq("provider", "razorpay")
+          .eq("payment_channel", "online")
+          .eq("status", "pending")
+          .maybeSingle();
+
+      if (
+        concurrentLookupError ||
+        !concurrentPayment?.provider_order_id ||
+        Number(concurrentPayment.amount) !== amountRupees ||
+        concurrentPayment.currency !== "INR"
+      ) {
+        console.error(
+          "Concurrent pending payment lookup failed:",
+          concurrentLookupError
+        );
+        return NextResponse.json(
+          { error: "Unable to confirm the pending payment order." },
+          { status: 500 }
+        );
+      }
+
+      return responseForOrder(concurrentPayment.provider_order_id);
+    }
+
+    const { error: insertError } = await admin.from("payments").insert({
         bill_id: bill.id,
         amount: amountRupees,
         currency: "INR",
@@ -164,6 +224,27 @@ export async function POST(request: Request) {
       });
 
     if (insertError) {
+      if (insertError.code === "23505") {
+        const { data: concurrentPayment, error: concurrentLookupError } =
+          await admin
+            .from("payments")
+            .select("provider_order_id, amount, currency")
+            .eq("bill_id", bill.id)
+            .eq("provider", "razorpay")
+            .eq("payment_channel", "online")
+            .eq("status", "pending")
+            .maybeSingle();
+
+        if (
+          !concurrentLookupError &&
+          concurrentPayment?.provider_order_id &&
+          Number(concurrentPayment.amount) === amountRupees &&
+          concurrentPayment.currency === "INR"
+        ) {
+          return responseForOrder(concurrentPayment.provider_order_id);
+        }
+      }
+
       console.error("Pending payment insert failed:", insertError);
 
       return NextResponse.json(
@@ -173,14 +254,7 @@ export async function POST(request: Request) {
     }
 
     // 8. Return checkout details.
-    return NextResponse.json({
-      keyId,
-      orderId: order.id,
-      amount: order.amount,
-      currency: order.currency,
-      billId: bill.id,
-      billNumber: bill.bill_number,
-    });
+    return responseForOrder(order.id);
   } catch (error) {
     console.error("Razorpay order creation failed:", error);
 

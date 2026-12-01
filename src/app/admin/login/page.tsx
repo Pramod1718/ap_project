@@ -1,6 +1,7 @@
 
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -646,9 +647,12 @@ export default function AdminLoginPage() {
                 </p>
 
                 <div className="mt-4 flex justify-center rounded-xl bg-white p-4">
-                  <img
+                  <Image
                     src={qrCode}
                     alt="Administrator authenticator setup QR code"
+                    width={208}
+                    height={208}
+                    unoptimized
                     className="h-52 w-52 max-w-full object-contain"
                   />
                 </div>

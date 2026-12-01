@@ -1,8 +1,13 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f7f5ee;
+  --foreground: #26372d;
+  --pm-forest: #173b2f;
+  --pm-hunter: #355e3b;
+  --pm-off-white: #f7f5ee;
+  --pm-ochre: #a68a45;
+  --pm-taupe: #b6a58a;
 }
 
 @theme inline {
@@ -14,15 +19,111 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #17231d;
+    --foreground: #e8e9df;
   }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+a,
+button,
+input,
+select,
+textarea,
+[tabindex]:not([tabindex="-1"]) {
+  -webkit-tap-highlight-color: rgba(53, 94, 59, 0.16);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+  outline: 3px solid rgba(166, 138, 69, 0.78);
+  outline-offset: 3px;
+}
+
+.pm-field-label {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: #304539;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.pm-field-control {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  border: 1px solid #dcd8cc;
+  border-radius: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  color: #26372d;
+  background: #fdfcf9;
+  font-size: 0.875rem;
+}
+
+.pm-field-control::placeholder {
+  color: #777d73;
+  opacity: 1;
+}
+
+.pm-field-control:focus-visible {
+  border-color: var(--pm-hunter);
+  box-shadow: 0 0 0 3px rgba(53, 94, 59, 0.16);
+}
+
+.pm-field-help {
+  margin-top: 0.35rem;
+  color: #687368;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  .pm-field-label {
+    color: #e1e6dc;
+  }
+
+  .pm-field-control {
+    border-color: #667366;
+    color: #edf0e8;
+    background: #26342b;
+  }
+
+  .pm-field-control::placeholder,
+  .pm-field-help {
+    color: #bdc5b9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .staff-scanner-frame {
@@ -303,5 +404,192 @@ body {
   .pm-dashboard a:active,
   .pm-dashboard button:active {
     filter: brightness(0.96);
+  }
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.gsap-motion-ready [data-gsap-intro],
+  html.gsap-motion-ready [data-gsap-reveal] {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+button:not(.pm-compact-control) {
+  min-height: 44px;
+}
+
+[data-numeric],
+.pm-tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pm-safe-area {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+}
+
+.pm-command-overlay {
+  position: fixed;
+  z-index: 200;
+  inset: 0;
+  display: grid;
+  place-items: start center;
+  overflow-y: auto;
+  background: rgba(15, 31, 23, 0.48);
+  backdrop-filter: blur(4px);
+}
+
+.pm-command-dialog {
+  width: min(36rem, 100%);
+  max-height: min(80vh, 42rem);
+  overflow: hidden;
+  border: 1px solid rgba(182, 165, 138, 0.6);
+  border-radius: 1.25rem;
+  padding: 1.25rem;
+  color: #173b2f;
+  background: #fffefa;
+  box-shadow: 0 24px 70px rgba(10, 28, 19, 0.28);
+  animation: pm-command-enter 150ms ease-out both;
+}
+
+.pm-command-close {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid #dcd8cc;
+  border-radius: 0.65rem;
+  color: #536258;
+  background: #f7f5ee;
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.pm-command-input {
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 1rem;
+  border: 1px solid #dcd8cc;
+  border-radius: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  color: #173b2f;
+  background: #fff;
+}
+
+.pm-command-input:focus-visible {
+  border-color: #355e3b;
+  outline: 3px solid rgba(53, 94, 59, 0.18);
+  outline-offset: 1px;
+}
+
+.pm-command-results {
+  max-height: min(52vh, 28rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-top: 0.75rem;
+}
+
+.pm-command-option {
+  display: flex;
+  width: 100%;
+  min-height: 3.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border: 1px solid transparent;
+  border-radius: 0.8rem;
+  padding: 0.65rem 0.75rem;
+  color: #173b2f;
+  background: transparent;
+  text-align: left;
+}
+
+.pm-command-option-active,
+.pm-command-option:hover {
+  border-color: rgba(182, 165, 138, 0.45);
+  background: #f7f5ee;
+}
+
+.pm-command-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0 0;
+  border-top: 1px solid #e8e5da;
+  padding-top: 0.75rem;
+  color: #687368;
+  font-size: 0.7rem;
+}
+
+@keyframes pm-command-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4rem) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root) {
+  animation: 120ms ease-out both pm-navigation-out;
+}
+
+::view-transition-new(root) {
+  animation: 160ms ease-out both pm-navigation-in;
+}
+
+@keyframes pm-navigation-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes pm-navigation-in {
+  from {
+    opacity: 0.86;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 639px) {
+  .pm-command-overlay {
+    place-items: end center;
+  }
+
+  .pm-command-dialog {
+    max-height: min(82vh, 42rem);
+    border-radius: 1.25rem 1.25rem 0 0;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    touch-action: pan-y;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  .pm-command-dialog {
+    animation: none !important;
   }
 }

@@ -31,6 +31,72 @@ function getDateKey(value: Date) {
   return `${year}-${month}-${day}`;
 }
 
+async function loadSessionActivity(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  startDate: Date,
+): Promise<{ activityCounts: Map<string, number>; error: string | null }> {
+  const activityCounts = new Map<string, number>();
+  const pageSize = 500;
+  const firstPage = await supabase
+    .from("shopping_sessions")
+    .select("id,started_at", { count: "exact" })
+    .gte("started_at", startDate.toISOString())
+    .order("id", { ascending: true })
+    .range(0, pageSize - 1);
+
+  if (firstPage.error) {
+    return { activityCounts, error: firstPage.error.message };
+  }
+  if (firstPage.count === null) {
+    return {
+      activityCounts,
+      error: "Session activity could not be verified as complete.",
+    };
+  }
+
+  let totalRows = 0;
+  let lastId: string | null = null;
+  let page = firstPage.data ?? [];
+
+  while (true) {
+    if (page.length === 0 && totalRows < firstPage.count) {
+      return {
+        activityCounts: new Map(),
+        error: "Session records changed while dashboard activity was loading. Refresh to try again.",
+      };
+    }
+
+    for (const session of page) {
+      totalRows += 1;
+      lastId = session.id;
+      if (!session.started_at) continue;
+      const key = getDateKey(new Date(session.started_at));
+      activityCounts.set(key, (activityCounts.get(key) ?? 0) + 1);
+    }
+
+    if (totalRows >= firstPage.count) break;
+    if (!lastId) {
+      return {
+        activityCounts: new Map(),
+        error: "Session activity could not be paginated completely.",
+      };
+    }
+
+    const { data, error } = await supabase
+      .from("shopping_sessions")
+      .select("id,started_at")
+      .gte("started_at", startDate.toISOString())
+      .gt("id", lastId)
+      .order("id", { ascending: true })
+      .limit(pageSize);
+
+    if (error) return { activityCounts: new Map(), error: error.message };
+    page = data ?? [];
+  }
+
+  return { activityCounts, error: null };
+}
+
 function getDayLabel(value: Date) {
   return new Intl.DateTimeFormat("en-IN", {
     timeZone: dashboardTimeZone,
@@ -50,6 +116,183 @@ function getCurrentDate() {
 
 function getErrorMessage(error: { message?: string } | null) {
   return error?.message ?? null;
+}
+
+type DashboardTaskRow = {
+  id: string;
+  assigned_staff_id: string | null;
+  status: string;
+  collection_counter: string | null;
+  requested_at: string;
+  accepted_at: string | null;
+  collected_at: string | null;
+  cart_items:
+    | {
+        product_id: string;
+        products:
+          | { name: string; image_url: string | null }
+          | { name: string; image_url: string | null }[]
+          | null;
+      }
+    | {
+        product_id: string;
+        products:
+          | { name: string; image_url: string | null }
+          | { name: string; image_url: string | null }[]
+          | null;
+      }[]
+    | null;
+};
+
+const dashboardTaskPageSize = 500;
+
+type DashboardTaskSummary = {
+  counts: {
+    pending: number;
+    accepted: number;
+    collected: number;
+    cancelled: number;
+  };
+  counters: CounterItem[];
+  productCounts: Map<string, ProductRequestItem>;
+  recentTasks: DashboardTaskRow[];
+};
+
+function createEmptyDashboardTaskSummary(): DashboardTaskSummary {
+  return {
+    counts: { pending: 0, accepted: 0, collected: 0, cancelled: 0 },
+    counters: ["Counter 1", "Counter 2", "Counter 3"].map((name) => ({
+      name,
+      pending: 0,
+      accepted: 0,
+      collected: 0,
+    })),
+    productCounts: new Map(),
+    recentTasks: [],
+  };
+}
+
+async function loadDashboardTasks(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+): Promise<{ summary: DashboardTaskSummary; error: string | null }> {
+  const summary = createEmptyDashboardTaskSummary();
+  const selection = `
+    id,
+    assigned_staff_id,
+    status,
+    collection_counter,
+    requested_at,
+    accepted_at,
+    collected_at,
+    cart_items!staff_tasks_cart_item_id_fkey(
+      product_id,
+      products!cart_items_product_id_fkey(name,image_url)
+    )
+  `;
+  const firstPage = await supabase
+    .from("staff_tasks")
+    .select(selection, { count: "exact" })
+    .order("id", { ascending: true })
+    .range(0, dashboardTaskPageSize - 1);
+
+  if (firstPage.error) {
+    return { summary, error: firstPage.error.message };
+  }
+  if (firstPage.count === null) {
+    return {
+      summary,
+      error: "Task statistics could not be verified as complete.",
+    };
+  }
+
+  let totalRows = 0;
+  let lastId: string | null = null;
+  let page = (firstPage.data ?? []) as DashboardTaskRow[];
+
+  while (true) {
+    if (page.length === 0 && totalRows < firstPage.count) {
+      return {
+        summary: createEmptyDashboardTaskSummary(),
+        error: "Task records changed while dashboard statistics were loading. Refresh to try again.",
+      };
+    }
+
+    for (const task of page) {
+      totalRows += 1;
+      lastId = task.id;
+
+      if (task.status === "pending") summary.counts.pending += 1;
+      if (task.status === "accepted") summary.counts.accepted += 1;
+      if (task.status === "collected") summary.counts.collected += 1;
+      if (task.status === "cancelled") summary.counts.cancelled += 1;
+
+      const counter = summary.counters.find(
+        (item) => item.name === task.collection_counter,
+      );
+      if (counter) {
+        if (task.status === "pending") counter.pending += 1;
+        if (task.status === "accepted") counter.accepted += 1;
+        if (task.status === "collected") counter.collected += 1;
+      }
+
+      const cartItem = Array.isArray(task.cart_items)
+        ? task.cart_items[0]
+        : task.cart_items;
+      const product = Array.isArray(cartItem?.products)
+        ? cartItem.products[0]
+        : cartItem?.products;
+
+      if (cartItem?.product_id && product?.name) {
+        const existing = summary.productCounts.get(cartItem.product_id);
+        if (existing) {
+          existing.request_count += 1;
+        } else {
+          summary.productCounts.set(cartItem.product_id, {
+            product_id: cartItem.product_id,
+            product_name: product.name,
+            image_url: product.image_url,
+            request_count: 1,
+          });
+        }
+      }
+
+      if (
+        task.assigned_staff_id &&
+        (task.accepted_at !== null || task.collected_at !== null)
+      ) {
+        summary.recentTasks.push(task);
+      }
+    }
+
+    summary.recentTasks.sort(
+      (a, b) =>
+        new Date(b.requested_at).getTime() -
+        new Date(a.requested_at).getTime(),
+    );
+    summary.recentTasks = summary.recentTasks.slice(0, 12);
+
+    if (totalRows >= firstPage.count) break;
+    if (!lastId) {
+      return {
+        summary: createEmptyDashboardTaskSummary(),
+        error: "Task statistics could not be paginated completely.",
+      };
+    }
+
+    const { data, error } = await supabase
+      .from("staff_tasks")
+      .select(selection)
+      .gt("id", lastId)
+      .order("id", { ascending: true })
+      .limit(dashboardTaskPageSize);
+
+    if (error) {
+      return { summary: createEmptyDashboardTaskSummary(), error: error.message };
+    }
+    page = (data ?? []) as DashboardTaskRow[];
+  }
+
+  return { summary, error: null };
 }
 
 function DashboardLoading() {
@@ -115,16 +358,10 @@ async function DashboardContent() {
     productCountResult,
     billCountResult,
     activeSessionCountResult,
-    pendingTaskCountResult,
-    acceptedTaskCountResult,
-    completedTaskCountResult,
-    cancelledTaskCountResult,
     sessionActivityResult,
-    counterTaskResult,
-    productTaskResult,
+    dashboardTasksResult,
     recentBillsResult,
     inventoryResult,
-    recentTasksResult,
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -155,43 +392,9 @@ async function DashboardContent() {
       .select("id", { count: "exact", head: true })
       .eq("status", "active"),
 
-    supabase
-      .from("staff_tasks")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "pending"),
+    loadSessionActivity(supabase, startDate),
 
-    supabase
-      .from("staff_tasks")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "accepted"),
-
-    supabase
-      .from("staff_tasks")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "collected"),
-
-    supabase
-      .from("staff_tasks")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "cancelled"),
-
-    supabase
-      .from("shopping_sessions")
-      .select("started_at")
-      .gte("started_at", startDate.toISOString())
-      .order("started_at", { ascending: true }),
-
-    supabase
-      .from("staff_tasks")
-      .select("collection_counter,status")
-      .not("collection_counter", "is", null),
-
-    supabase
-      .from("staff_tasks")
-      .select(
-        "cart_items!staff_tasks_cart_item_id_fkey(product_id,products!cart_items_product_id_fkey(name,image_url))",
-      )
-      .limit(1000),
+    loadDashboardTasks(supabase),
 
     supabase
       .from("bills")
@@ -207,15 +410,6 @@ async function DashboardContent() {
       .order("stock_quantity", { ascending: true })
       .limit(5),
 
-    supabase
-      .from("staff_tasks")
-      .select(
-        "id,assigned_staff_id,status,accepted_at,collected_at,requested_at",
-      )
-      .not("assigned_staff_id", "is", null)
-      .or("accepted_at.not.is.null,collected_at.not.is.null")
-      .order("requested_at", { ascending: false })
-      .limit(12),
   ]);
 
   const errors: Record<string, string | null> = {
@@ -225,16 +419,10 @@ async function DashboardContent() {
     products: getErrorMessage(productCountResult.error),
     bills: getErrorMessage(billCountResult.error),
     sessions: getErrorMessage(activeSessionCountResult.error),
-    pendingTasks: getErrorMessage(pendingTaskCountResult.error),
-    acceptedTasks: getErrorMessage(acceptedTaskCountResult.error),
-    completedTasks: getErrorMessage(completedTaskCountResult.error),
-    cancelledTasks: getErrorMessage(cancelledTaskCountResult.error),
-    activity: getErrorMessage(sessionActivityResult.error),
-    counters: getErrorMessage(counterTaskResult.error),
-    requestedProducts: getErrorMessage(productTaskResult.error),
+    activity: sessionActivityResult.error,
+    tasks: dashboardTasksResult.error,
     recentBills: getErrorMessage(recentBillsResult.error),
     inventory: getErrorMessage(inventoryResult.error),
-    recentTasks: getErrorMessage(recentTasksResult.error),
   };
 
   // Build the last 30 calendar days of shopping activity.
@@ -252,13 +440,11 @@ async function DashboardContent() {
     activityMap.set(getDateKey(date), 0);
   }
 
-  for (const session of sessionActivityResult.data ?? []) {
-    if (!session.started_at) continue;
-
-    const key = getDateKey(new Date(session.started_at));
-
-    if (activityMap.has(key)) {
-      activityMap.set(key, (activityMap.get(key) ?? 0) + 1);
+  if (!sessionActivityResult.error) {
+    for (const [key, count] of sessionActivityResult.activityCounts) {
+      if (activityMap.has(key)) {
+        activityMap.set(key, count);
+      }
     }
   }
 
@@ -274,113 +460,54 @@ async function DashboardContent() {
     };
   });
 
-  // Count tasks assigned to each existing collection counter.
-  const counterNames = ["Counter 1", "Counter 2", "Counter 3"];
-
-  const counters: CounterItem[] = counterNames.map((name) => {
-    const matchingTasks = (counterTaskResult.data ?? []).filter(
-      (task) => task.collection_counter === name,
-    );
-
-    return {
-      name,
-      pending: matchingTasks.filter((task) => task.status === "pending")
-        .length,
-      accepted: matchingTasks.filter((task) => task.status === "accepted")
-        .length,
-      collected: matchingTasks.filter((task) => task.status === "collected")
-        .length,
-    };
-  });
-
-  // Aggregate product requests through the existing staff_tasks -> cart_items -> products relationships.
-  type ProductTaskRow = {
-    cart_items:
-      | {
-          product_id: string;
-          products:
-            | {
-                name: string;
-                image_url: string | null;
-              }
-            | {
-                name: string;
-                image_url: string | null;
-              }[]
-            | null;
-        }
-      | {
-          product_id: string;
-          products:
-            | {
-                name: string;
-                image_url: string | null;
-              }
-            | {
-                name: string;
-                image_url: string | null;
-              }[]
-            | null;
-        }[]
-      | null;
-  };
-
-  const productCounts = new Map<string, ProductRequestItem>();
-
-  for (const row of (productTaskResult.data ?? []) as unknown as ProductTaskRow[]) {
-    const cartItem = Array.isArray(row.cart_items)
-      ? row.cart_items[0]
-      : row.cart_items;
-
-    if (!cartItem?.product_id) continue;
-
-    const product = Array.isArray(cartItem.products)
-      ? cartItem.products[0]
-      : cartItem.products;
-
-    if (!product?.name) continue;
-
-    const existing = productCounts.get(cartItem.product_id);
-
-    if (existing) {
-      existing.request_count += 1;
-    } else {
-      productCounts.set(cartItem.product_id, {
-        product_id: cartItem.product_id,
-        product_name: product.name,
-        image_url: product.image_url,
-        request_count: 1,
-      });
-    }
-  }
-
-  const topProducts = Array.from(productCounts.values())
+  const taskSummary = dashboardTasksResult.summary;
+  const topProducts = Array.from(taskSummary.productCounts.values())
     .sort((a, b) => b.request_count - a.request_count)
     .slice(0, 5);
 
-  // Resolve customer names for the latest bills.
   const billRows = recentBillsResult.data ?? [];
-
-  const customerIds = [
-    ...new Set(billRows.map((bill) => bill.customer_id).filter(Boolean)),
+  const activityTaskRows = taskSummary.recentTasks;
+  const profileIds = [
+    ...new Set([
+      ...billRows.map((bill) => bill.customer_id),
+      ...activityTaskRows
+        .map((task) => task.assigned_staff_id)
+        .filter((id): id is string => Boolean(id)),
+    ]),
   ];
-
   const customerNames = new Map<string, string>();
+  const staffNames = new Map<string, string>();
+  const inventoryRows = inventoryResult.data ?? [];
+  const inventoryProductIds = [
+    ...new Set(inventoryRows.map((item) => item.product_id).filter(Boolean)),
+  ];
+  const inventoryNames = new Map<string, string>();
 
-  if (customerIds.length > 0) {
-    const { data: customers, error } = await supabase
-      .from("profiles")
-      .select("id,full_name")
-      .in("id", customerIds);
+  const [profilesResult, inventoryProductsResult] = await Promise.all([
+    profileIds.length > 0
+      ? supabase
+          .from("profiles")
+          .select("id,full_name")
+          .in("id", profileIds)
+      : Promise.resolve({ data: [], error: null }),
+    inventoryProductIds.length > 0
+      ? supabase
+          .from("products")
+          .select("id,name")
+          .in("id", inventoryProductIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
 
-    errors.billCustomers = getErrorMessage(error);
+  errors.billCustomers = getErrorMessage(profilesResult.error);
+  errors.activityStaff = getErrorMessage(profilesResult.error);
+  errors.inventoryProducts = getErrorMessage(inventoryProductsResult.error);
 
-    for (const customer of customers ?? []) {
-      customerNames.set(
-        customer.id,
-        customer.full_name || "Customer",
-      );
-    }
+  for (const profile of profilesResult.data ?? []) {
+    customerNames.set(profile.id, profile.full_name || "Customer");
+    staffNames.set(profile.id, profile.full_name || "Staff member");
+  }
+  for (const product of inventoryProductsResult.data ?? []) {
+    inventoryNames.set(product.id, product.name);
   }
 
   const orders: OrderItem[] = billRows.map((bill) => ({
@@ -392,29 +519,6 @@ async function DashboardContent() {
     status: bill.status ?? "unknown",
     created_at: bill.created_at,
   }));
-
-  // Resolve product names for the lowest-stock inventory records.
-  const inventoryRows = inventoryResult.data ?? [];
-
-  const inventoryProductIds = [
-    ...new Set(inventoryRows.map((item) => item.product_id).filter(Boolean)),
-  ];
-
-  const inventoryNames = new Map<string, string>();
-
-  if (inventoryProductIds.length > 0) {
-    const { data: products, error } = await supabase
-      .from("products")
-      .select("id,name")
-      .in("id", inventoryProductIds);
-
-    errors.inventoryProducts = getErrorMessage(error);
-
-    for (const product of products ?? []) {
-      inventoryNames.set(product.id, product.name);
-    }
-  }
-
   const inventory: InventoryItem[] = inventoryRows.map((item) => ({
     product_id: item.product_id,
     product_name:
@@ -423,33 +527,7 @@ async function DashboardContent() {
     updated_at: item.updated_at,
   }));
 
-  // Resolve staff names for recent accepted/collected task activity.
-  const taskRows = recentTasksResult.data ?? [];
-
-  const staffIds = [
-    ...new Set(
-      taskRows
-        .map((task) => task.assigned_staff_id)
-        .filter((id): id is string => Boolean(id)),
-    ),
-  ];
-
-  const staffNames = new Map<string, string>();
-
-  if (staffIds.length > 0) {
-    const { data: staff, error } = await supabase
-      .from("profiles")
-      .select("id,full_name")
-      .in("id", staffIds);
-
-    errors.activityStaff = getErrorMessage(error);
-
-    for (const member of staff ?? []) {
-      staffNames.set(member.id, member.full_name || "Staff member");
-    }
-  }
-
-  const activities: ActivityItem[] = taskRows
+  const activities: ActivityItem[] = activityTaskRows
     .map((task) => {
       const isCollected = task.status === "collected";
 
@@ -484,13 +562,13 @@ async function DashboardContent() {
     totalStaff: staffCountResult.count,
     totalProducts: productCountResult.count,
     activeSessions: activeSessionCountResult.count,
-    pendingCollections: pendingTaskCountResult.count,
-    acceptedTasks: acceptedTaskCountResult.count,
-    completedTasks: completedTaskCountResult.count,
-    cancelledTasks: cancelledTaskCountResult.count,
+    pendingCollections: errors.tasks ? null : taskSummary.counts.pending,
+    acceptedTasks: errors.tasks ? null : taskSummary.counts.accepted,
+    completedTasks: errors.tasks ? null : taskSummary.counts.collected,
+    cancelledTasks: errors.tasks ? null : taskSummary.counts.cancelled,
     activitySeries,
     topProducts,
-    counters,
+    counters: taskSummary.counters,
     orders,
     inventory,
     activities,

@@ -324,7 +324,7 @@ function MetricCard({
           <p className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-[#73766E]">
             {label}
           </p>
-          <p className="mt-3 text-[26px] font-bold leading-none tracking-[-0.05em] text-[#173B2F] sm:text-[30px]">
+          <p data-numeric className="mt-3 text-[26px] font-bold leading-none tracking-[-0.05em] text-[#173B2F] sm:text-[30px]">
             {number(value)}
           </p>
         </div>
@@ -1201,7 +1201,7 @@ export default function AdminDashboard({ data }: { data: DashboardData }) {
                       className="pm-recessed rounded-[16px] p-3.5"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <p className="text-xs font-bold text-[#173B2F]">
+                        <p data-numeric className="text-xs font-bold text-[#173B2F]">
                           Bill #{order.bill_number}
                         </p>
                         <time
@@ -1215,7 +1215,7 @@ export default function AdminDashboard({ data }: { data: DashboardData }) {
                         <p className="min-w-0 truncate text-[11px] text-[#5D665D]">
                           {order.customer_name}
                         </p>
-                        <p className="shrink-0 text-xs font-bold text-[#344238]">
+                        <p data-numeric className="shrink-0 text-xs font-bold text-[#344238]">
                           {money(order.total_amount)}
                         </p>
                       </div>
@@ -1242,13 +1242,13 @@ export default function AdminDashboard({ data }: { data: DashboardData }) {
                         key={order.id}
                         className="border-b border-white/50 last:border-0"
                       >
-                        <td className="px-2 py-3 font-bold text-[#173B2F]">
+                        <td data-numeric className="px-2 py-3 font-bold text-[#173B2F]">
                           #{order.bill_number}
                         </td>
                         <td className="px-2 py-3 text-[#5D665D]">
                           {order.customer_name}
                         </td>
-                        <td className="px-2 py-3 font-semibold text-[#344238]">
+                        <td data-numeric className="px-2 py-3 font-semibold text-[#344238]">
                           {money(order.total_amount)}
                         </td>
                         <td className="px-2 py-3">
@@ -1294,7 +1294,7 @@ export default function AdminDashboard({ data }: { data: DashboardData }) {
                       <p className="truncate text-[11px] font-semibold text-[#344238]">
                         {item.product_name}
                       </p>
-                      <span className="shrink-0 text-[10px] font-bold text-[#355E3B]">
+                      <span data-numeric className="shrink-0 text-[10px] font-bold text-[#355E3B]">
                         {number(item.stock_quantity)} units
                       </span>
                     </div>

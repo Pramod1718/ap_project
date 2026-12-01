@@ -299,9 +299,13 @@ export default function StaffScannerPage() {
   }, [selectedTask, starting, scanning, verifyBarcode]);
 
   useEffect(() => {
-    void loadTasks();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void loadTasks();
+    });
 
     return () => {
+      active = false;
       const scanner = scannerRef.current;
 
       if (scanner) {
@@ -315,10 +319,10 @@ export default function StaffScannerPage() {
 
   // Automatically start the camera after a product is selected.
   useEffect(() => {
-    if (selectedTask && autoStart) {
-      setAutoStart(false);
-      void startScanner();
-    }
+    if (!selectedTask || !autoStart) return;
+
+    queueMicrotask(() => setAutoStart(false));
+    queueMicrotask(() => void startScanner());
   }, [selectedTask, autoStart, startScanner]);
 
   const selectTask = (task: StaffTask) => {

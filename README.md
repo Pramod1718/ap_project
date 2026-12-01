@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PocketMart
 
-## Getting Started
+PocketMart helps customers shop inside a supermarket: scan products, choose
+what they want, and have the store team prepare the order for collection.
+It is an in-store collection workflow, not a home-delivery service.
 
-First, run the development server:
+## Stack
+
+- Next.js App Router, React and TypeScript
+- Supabase authentication and PostgreSQL
+- Razorpay online checkout
+- GSAP and Lenis for motion and scrolling
+
+## Local setup
+
+1. Install dependencies with `npm install`.
+2. Create `.env.local` using `.env.example` as a reference.
+3. Configure the Supabase and Razorpay credentials required by the existing
+   server integrations. Keep private keys server-side and out of source control.
+4. Set `NEXT_PUBLIC_SITE_URL` to the canonical production origin before
+   deployment. It is used by canonical metadata, the sitemap and robots file.
+5. Set `NEXT_PUBLIC_CONTACT_EMAIL` to a verified business email. Until it is
+   configured, the contact form remains disabled and displays a placeholder.
+   Verified phone and street address can be supplied with
+   `NEXT_PUBLIC_CONTACT_PHONE` and `NEXT_PUBLIC_CONTACT_ADDRESS`.
+6. Optionally set `NEXT_PUBLIC_GA_ID`. Analytics scripts and page/conversion
+   events are enabled only after a visitor opts in.
+
+Start the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Run the production build and linter:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run build
+npm run lint
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Public pages and privacy
 
-## Learn More
+The public site includes `/privacy`, `/contact` and `/thank-you`. Customer,
+staff and administrator routes retain their existing authentication and access
+controls. Optional analytics is consent-gated; the consent choice can be
+changed from the Cookie preferences control.
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Business phone and street address have not been supplied and are intentionally
+not fabricated. Configure verified contact details before presenting them as
+public business information.

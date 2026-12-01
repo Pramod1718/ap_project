@@ -145,7 +145,7 @@ export default function ResetPasswordPage() {
       });
 
       if (updateError) {
-        setError(updateError.message);
+        setError("We couldn't update your password. Please try again.");
         return;
       }
 

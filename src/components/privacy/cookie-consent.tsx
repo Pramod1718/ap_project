@@ -1,0 +1,190 @@
+"use client";
+
+import Script from "next/script";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+
+const CONSENT_KEY = "pocketmart-cookie-preferences";
+const analyticsId = process.env.NEXT_PUBLIC_GA_ID;
+
+type Consent = {
+  analytics: boolean;
+};
+
+declare global {
+  interface Window {
+    dataLayer?: unknown[][];
+    gtag?: (...args: unknown[]) => void;
+  }
+}
+
+export default function CookieConsent() {
+  const pathname = usePathname();
+  const [consent, setConsent] = useState<Consent | null>(null);
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [analyticsEnabled, setAnalyticsEnabled] = useState(false);
+  const [analyticsReady, setAnalyticsReady] = useState(false);
+  const [storageMessage, setStorageMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem(CONSENT_KEY);
+
+        if (saved) {
+          const parsed: unknown = JSON.parse(saved);
+
+          if (
+            parsed &&
+            typeof parsed === "object" &&
+            "analytics" in parsed &&
+            typeof parsed.analytics === "boolean"
+          ) {
+            if (!active) return;
+            setConsent({ analytics: parsed.analytics });
+            setAnalyticsEnabled(parsed.analytics);
+          }
+        }
+      } catch (error) {
+        console.error("Could not read PocketMart cookie preferences:", error);
+        if (active) {
+          setStorageMessage(
+            "Your browser could not save cookie preferences. Your choice will apply until you close this tab.",
+          );
+        }
+      }
+    }, 0);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!analyticsReady || !window.gtag) return;
+
+    window.gtag("consent", "update", {
+      analytics_storage: consent?.analytics ? "granted" : "denied",
+    });
+
+    if (consent?.analytics && pathname) {
+      window.gtag("event", "page_view", { page_path: pathname });
+    }
+  }, [analyticsReady, consent, pathname]);
+
+  function saveConsent(analytics: boolean) {
+    const nextConsent = { analytics };
+    setConsent(nextConsent);
+    setAnalyticsEnabled(analytics);
+    setPreferencesOpen(false);
+    setStorageMessage("");
+
+    try {
+      window.localStorage.setItem(CONSENT_KEY, JSON.stringify(nextConsent));
+    } catch (error) {
+      console.error("Could not save PocketMart cookie preferences:", error);
+      setStorageMessage(
+        "Your browser could not save cookie preferences. Your choice will apply until you close this tab.",
+      );
+    }
+  }
+
+  function initialiseAnalytics() {
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = (...args: unknown[]) => {
+      window.dataLayer?.push(args);
+    };
+    window.gtag("js", new Date());
+    window.gtag("consent", "default", { analytics_storage: "denied" });
+    window.gtag("config", analyticsId, { send_page_view: false });
+    setAnalyticsReady(true);
+  }
+
+  return (
+    <>
+      {consent?.analytics && analyticsId && (
+        <Script
+          src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(analyticsId)}`}
+          strategy="afterInteractive"
+          onLoad={initialiseAnalytics}
+          onError={() => {
+            console.error("PocketMart analytics could not be loaded.");
+          }}
+        />
+      )}
+
+      {consent === null ? (
+        <section
+          className="pm-cookie-banner"
+          role="region"
+          aria-label="Cookie preferences"
+        >
+          <h2>Choose your cookie settings</h2>
+          <p>
+            Essential storage keeps sign-in and your preferences working.
+            Optional analytics helps us understand site usage and stays off
+            unless you allow it.{" "}
+            <Link href="/privacy">Read our Privacy Policy</Link>.
+          </p>
+          {storageMessage && <p role="status">{storageMessage}</p>}
+          {preferencesOpen && (
+            <label className="pm-cookie-settings">
+              <input
+                type="checkbox"
+                checked={analyticsEnabled}
+                onChange={(event) => setAnalyticsEnabled(event.target.checked)}
+              />
+              Allow optional analytics
+            </label>
+          )}
+          <div className="pm-cookie-actions">
+            {preferencesOpen ? (
+              <button
+                type="button"
+                className="pm-cookie-button pm-cookie-buttonPrimary"
+                onClick={() => saveConsent(analyticsEnabled)}
+              >
+                Save preferences
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="pm-cookie-button pm-cookie-buttonPrimary"
+                  onClick={() => saveConsent(true)}
+                >
+                  Accept all
+                </button>
+                <button
+                  type="button"
+                  className="pm-cookie-button"
+                  onClick={() => saveConsent(false)}
+                >
+                  Reject optional
+                </button>
+                <button
+                  type="button"
+                  className="pm-cookie-button"
+                  onClick={() => setPreferencesOpen(true)}
+                >
+                  Preferences
+                </button>
+              </>
+            )}
+          </div>
+        </section>
+      ) : (
+        <button
+          type="button"
+          className="pm-cookie-preferences"
+          onClick={() => setConsent(null)}
+        >
+          Cookie preferences
+        </button>
+      )}
+    </>
+  );
+}

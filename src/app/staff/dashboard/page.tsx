@@ -97,9 +97,14 @@ export default function StaffDashboard() {
   const taskStatusesRef = useRef(new Map<string, TaskStatus>());
   const initializedTaskStatusesRef = useRef(false);
   const seenNotificationIdsRef = useRef(new Set<string>());
-  const notificationSequenceRef = useRef(0);
+  const notificationTaskIdsRef = useRef(new Set<string>());
+  const notificationDetailsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dashboardRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dashboardLoadInFlightRef = useRef(false);
+  const dashboardRefreshPendingRef = useRef(false);
+  const statusSyncInFlightRef = useRef(false);
 
-  const loadDashboard = useCallback(async (showLoading = true) => {
+  const loadDashboardData = useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
     setError("");
 
@@ -109,7 +114,7 @@ export default function StaffDashboard() {
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
-      window.location.href = "/staff/login";
+      router.replace("/staff/login");
       return;
     }
 
@@ -125,7 +130,7 @@ export default function StaffDashboard() {
       !["staff", "admin"].includes(profile.role)
     ) {
       await supabase.auth.signOut();
-      window.location.href = "/staff/login";
+      router.replace("/staff/login");
       return;
     }
 
@@ -219,14 +224,147 @@ export default function StaffDashboard() {
     if (showLoading) setLoading(false);
   }, [router, supabase]);
 
+  const loadDashboard = useCallback(async (showLoading = true) => {
+    if (dashboardLoadInFlightRef.current) {
+      dashboardRefreshPendingRef.current = true;
+      return;
+    }
+
+    if (dashboardRefreshTimerRef.current) {
+      clearTimeout(dashboardRefreshTimerRef.current);
+      dashboardRefreshTimerRef.current = null;
+    }
+
+    dashboardLoadInFlightRef.current = true;
+    let shouldShowLoading = showLoading;
+
+    try {
+      do {
+        dashboardRefreshPendingRef.current = false;
+        await loadDashboardData(shouldShowLoading);
+        shouldShowLoading = false;
+      } while (dashboardRefreshPendingRef.current);
+    } finally {
+      dashboardLoadInFlightRef.current = false;
+    }
+  }, [loadDashboardData]);
+
+  const scheduleDashboardRefresh = useCallback(() => {
+    if (dashboardRefreshTimerRef.current) {
+      clearTimeout(dashboardRefreshTimerRef.current);
+    }
+
+    dashboardRefreshTimerRef.current = setTimeout(() => {
+      dashboardRefreshTimerRef.current = null;
+      void loadDashboard(false);
+    }, 180);
+  }, [loadDashboard]);
+
+  const loadNotificationDetails = useCallback(async (taskIds: string[]) => {
+    const { data, error: taskError } = await supabase
+      .from("staff_tasks")
+      .select(`
+        id,
+        customer_id,
+        cart_items (
+          products (
+            name
+          )
+        )
+      `)
+      .in("id", taskIds);
+
+    if (taskError) {
+      console.error("Notification task details could not be loaded:", taskError);
+      setNotificationError(
+        "Some task details are unavailable with your current access."
+      );
+      return;
+    }
+
+    const taskDetails = (data ?? []) as unknown as Array<{
+      id: string;
+      customer_id: string;
+      cart_items:
+        | { products: { name: string | null } | null }
+        | { products: { name: string | null } | null }[]
+        | null;
+    }>;
+    const detailsByTaskId = new Map(
+      taskDetails.map((task) => {
+        const cartItem = Array.isArray(task.cart_items)
+          ? task.cart_items[0]
+          : task.cart_items;
+        return [
+          task.id,
+          {
+            customerId: task.customer_id,
+            productName: cartItem?.products?.name || "Product",
+          },
+        ];
+      })
+    );
+    const customerIds = [
+      ...new Set(taskDetails.map((task) => task.customer_id)),
+    ];
+
+    let customersById = new Map<string, string>();
+    if (customerIds.length > 0) {
+      const { data: customerData, error: customerError } = await supabase
+        .from("profiles")
+        .select("id, full_name")
+        .in("id", customerIds);
+
+      if (customerError) {
+        console.error(
+          "Notification customer details could not be loaded:",
+          customerError
+        );
+        setNotificationError(
+          "Some customer details are unavailable with your current access."
+        );
+      } else {
+        customersById = new Map(
+          ((customerData ?? []) as CustomerProfile[]).map((customer) => [
+            customer.id,
+            customer.full_name || "Customer",
+          ])
+        );
+      }
+    }
+
+    setNotifications((current) =>
+      current.map((notification) => {
+        const details = detailsByTaskId.get(notification.taskId);
+        if (!details) return notification;
+        return {
+          ...notification,
+          productName: details.productName,
+          customerName: customersById.get(details.customerId) || "Customer",
+        };
+      })
+    );
+  }, [supabase]);
+
+  const queueNotificationDetails = useCallback((taskId: string) => {
+    notificationTaskIdsRef.current.add(taskId);
+    if (notificationDetailsTimerRef.current) {
+      clearTimeout(notificationDetailsTimerRef.current);
+    }
+
+    notificationDetailsTimerRef.current = setTimeout(() => {
+      notificationDetailsTimerRef.current = null;
+      const taskIds = Array.from(notificationTaskIdsRef.current);
+      notificationTaskIdsRef.current.clear();
+      if (taskIds.length > 0) void loadNotificationDetails(taskIds);
+    }, 80);
+  }, [loadNotificationDetails]);
+
   const addNotification = useCallback((
     taskId: string,
-    status: TaskStatus,
-    eventId?: string
+    status: TaskStatus
   ) => {
-    const id =
-      eventId ??
-      `${taskId}:${status}:snapshot:${++notificationSequenceRef.current}`;
+    const id = `${taskId}:${status}`;
     if (seenNotificationIdsRef.current.has(id)) return;
     seenNotificationIdsRef.current.add(id);
 
@@ -241,121 +379,66 @@ export default function StaffDashboard() {
     };
 
     setNotifications((current) => [notification, ...current].slice(0, 40));
-
-    void (async () => {
-      const { data, error: taskError } = await supabase
-        .from("staff_tasks")
-        .select(`
-          id,
-          customer_id,
-          cart_items (
-            products (
-              name
-            )
-          )
-        `)
-        .eq("id", taskId)
-        .maybeSingle();
-
-      if (taskError || !data) {
-        console.error("Notification task details could not be loaded:", taskError);
-        setNotificationError(
-          "Some task details are unavailable with your current access."
-        );
-        return;
-      }
-
-      const details = data as unknown as {
-        customer_id: string;
-        cart_items:
-          | { products: { name: string | null } | null }
-          | { products: { name: string | null } | null }[]
-          | null;
-      };
-      const cartItem = Array.isArray(details.cart_items)
-        ? details.cart_items[0]
-        : details.cart_items;
-      const productName = cartItem?.products?.name || "Product";
-
-      const { data: customer, error: customerError } = await supabase
-        .from("profiles")
-        .select("full_name")
-        .eq("id", details.customer_id)
-        .maybeSingle();
-
-      if (customerError) {
-        console.error(
-          "Notification customer details could not be loaded:",
-          customerError
-        );
-        setNotificationError(
-          "Some customer details are unavailable with your current access."
-        );
-      }
-
-      setNotifications((current) =>
-        current.map((item) =>
-          item.id === id
-            ? {
-                ...item,
-                productName,
-                customerName: customer?.full_name || "Customer",
-              }
-            : item
-        )
-      );
-    })();
-  }, [supabase]);
+    queueNotificationDetails(taskId);
+  }, [queueNotificationDetails]);
 
   const syncTaskStatuses = useCallback(async () => {
+    if (statusSyncInFlightRef.current) return;
+    statusSyncInFlightRef.current = true;
     const statusesAtRequest = new Map(taskStatusesRef.current);
-    const { data, error: statusError } = await supabase
-      .from("staff_tasks")
-      .select("id, status, requested_at")
-      .in("status", ["pending", "accepted", "collected", "cancelled"]);
+    try {
+      const { data, error: statusError } = await supabase
+        .from("staff_tasks")
+        .select("id, status")
+        .in("status", ["pending", "accepted", "collected", "cancelled"]);
 
-    if (statusError) {
-      console.error("Task notification status sync failed:", statusError);
-      setNotificationError("Task updates could not be synchronized.");
-      return;
-    }
-
-    (data || []).forEach((row) => {
-      const task = row as {
-        id: string;
-        status: string;
-        requested_at: string;
-      };
-      if (!notificationStatuses.has(task.status as TaskStatus)) return;
-      if (taskStatusesRef.current.get(task.id) !== statusesAtRequest.get(task.id)) {
+      if (statusError) {
+        console.error("Task notification status sync failed:", statusError);
+        setNotificationError("Task updates could not be synchronized.");
         return;
       }
 
-      const status = task.status as TaskStatus;
-      const previousStatus = taskStatusesRef.current.get(task.id);
+      (data || []).forEach((row) => {
+        const task = row as {
+          id: string;
+          status: string;
+        };
+        if (!notificationStatuses.has(task.status as TaskStatus)) return;
+        if (taskStatusesRef.current.get(task.id) !== statusesAtRequest.get(task.id)) {
+          return;
+        }
 
-      if (previousStatus && previousStatus !== status) {
-        if (status !== "pending") addNotification(task.id, status);
-      } else if (
-        previousStatus === undefined &&
-        status === "pending" &&
-        initializedTaskStatusesRef.current
-      ) {
-        addNotification(
-          task.id,
-          status,
-          `${task.id}:pending:${task.requested_at}`
-        );
-      }
+        const status = task.status as TaskStatus;
+        const previousStatus = taskStatusesRef.current.get(task.id);
 
-      taskStatusesRef.current.set(task.id, status);
-    });
+        if (previousStatus && previousStatus !== status) {
+          if (status !== "pending") addNotification(task.id, status);
+        } else if (
+          previousStatus === undefined &&
+          status === "pending" &&
+          initializedTaskStatusesRef.current
+        ) {
+          addNotification(task.id, status);
+        }
 
-    initializedTaskStatusesRef.current = true;
+        taskStatusesRef.current.set(task.id, status);
+      });
+
+      initializedTaskStatusesRef.current = true;
+    } finally {
+      statusSyncInFlightRef.current = false;
+    }
   }, [addNotification, supabase]);
 
   useEffect(() => {
-    loadDashboard();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void loadDashboard();
+    });
+
+    return () => {
+      active = false;
+    };
   }, [loadDashboard]);
 
   useEffect(() => {
@@ -378,7 +461,6 @@ export default function StaffDashboard() {
           const task = payload.new as {
             id?: unknown;
             status?: unknown;
-            requested_at?: unknown;
           };
           if (
             typeof task.id !== "string" ||
@@ -398,25 +480,17 @@ export default function StaffDashboard() {
               : undefined);
 
           if (payload.eventType === "INSERT" && status === "pending") {
-            const eventId =
-              typeof task.requested_at === "string"
-                ? `${task.id}:pending:${task.requested_at}`
-                : `${task.id}:pending:${payload.commit_timestamp}`;
-            addNotification(task.id, status, eventId);
+            addNotification(task.id, status);
           } else if (
             payload.eventType === "UPDATE" &&
             priorStatus !== status &&
             status !== "pending"
           ) {
-            addNotification(
-              task.id,
-              status,
-              `${task.id}:${status}:${payload.commit_timestamp}`
-            );
+            addNotification(task.id, status);
           }
 
           taskStatusesRef.current.set(task.id, status);
-          void loadDashboard(false);
+          scheduleDashboardRefresh();
         }
       )
       .subscribe((status, subscriptionError) => {
@@ -449,9 +523,20 @@ export default function StaffDashboard() {
     return () => {
       active = false;
       window.removeEventListener("online", handleOnline);
+      if (dashboardRefreshTimerRef.current) {
+        clearTimeout(dashboardRefreshTimerRef.current);
+        dashboardRefreshTimerRef.current = null;
+      }
       void supabase.removeChannel(channel);
     };
-  }, [addNotification, loadDashboard, staffId, supabase, syncTaskStatuses]);
+  }, [addNotification, scheduleDashboardRefresh, staffId, supabase, syncTaskStatuses]);
+
+  useEffect(() => () => {
+    if (notificationDetailsTimerRef.current) {
+      clearTimeout(notificationDetailsTimerRef.current);
+      notificationDetailsTimerRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     if (!focusedTaskId) return;
@@ -650,8 +735,8 @@ export default function StaffDashboard() {
         )}
 
         <div className="mt-3 space-y-1 text-sm text-gray-600">
-          <p>Barcode: {product?.barcode || "Not available"}</p>
-          <p>Quantity: {item?.quantity ?? "N/A"}</p>
+          <p data-numeric>Barcode: {product?.barcode || "Not available"}</p>
+          <p data-numeric>Quantity: {item?.quantity ?? "N/A"}</p>
           <p>
             Requested: {new Date(task.requested_at).toLocaleString()}
           </p>
@@ -951,8 +1036,13 @@ export default function StaffDashboard() {
                 await supabase.auth.signOut();
                 setNotifications([]);
                 seenNotificationIdsRef.current.clear();
+                notificationTaskIdsRef.current.clear();
                 taskStatusesRef.current.clear();
-                window.location.href = "/staff/login";
+                if (notificationDetailsTimerRef.current) {
+                  clearTimeout(notificationDetailsTimerRef.current);
+                  notificationDetailsTimerRef.current = null;
+                }
+                router.replace("/staff/login");
               }}
               className="rounded-xl border border-[#B6A58A] px-5 py-3 font-semibold text-[#173B2F] hover:bg-white"
             >

@@ -1,0 +1,207 @@
+.pm-public-page {
+  min-height: 100vh;
+  background: #f7f5ee;
+  color: #24352b;
+}
+
+.pm-public-content {
+  width: min(100% - 2rem, 780px);
+  margin: 0 auto;
+  padding: clamp(2.5rem, 7vw, 5.5rem) 0;
+}
+
+.pm-public-content h1 {
+  margin: 0;
+  color: #173b2f;
+  font-size: clamp(2.25rem, 6vw, 3.75rem);
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+}
+
+.pm-public-content h2 {
+  margin: 2rem 0 0.65rem;
+  color: #173b2f;
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.pm-public-content p,
+.pm-public-content li {
+  color: #536258;
+  font-size: 1rem;
+  line-height: 1.8;
+}
+
+.pm-public-content a {
+  color: #355e3b;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pm-public-content a:hover {
+  color: #173b2f;
+}
+
+.pm-cookie-banner {
+  position: fixed;
+  z-index: 100;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  width: min(28rem, calc(100vw - 2rem));
+  border: 1px solid #d5cbb6;
+  border-radius: 1rem;
+  padding: 1.1rem;
+  background: #fffefa;
+  box-shadow: 0 16px 42px rgba(23, 59, 47, 0.2);
+}
+
+.pm-cookie-banner h2 {
+  margin: 0;
+  color: #173b2f;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.pm-cookie-banner p {
+  margin: 0.5rem 0 0;
+  color: #536258;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.pm-cookie-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 1rem;
+}
+
+.pm-cookie-button {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #b6a58a;
+  border-radius: 999px;
+  padding: 0.6rem 0.9rem;
+  color: #173b2f;
+  background: #fffefa;
+  font-size: 0.8rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.pm-cookie-button:hover {
+  background: #f0eee5;
+}
+
+.pm-cookie-buttonPrimary {
+  border-color: #355e3b;
+  color: #fff;
+  background: #355e3b;
+}
+
+.pm-cookie-buttonPrimary:hover {
+  background: #173b2f;
+}
+
+.pm-cookie-settings {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 1rem;
+  color: #304539;
+  font-size: 0.875rem;
+}
+
+.pm-cookie-settings input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: #355e3b;
+}
+
+.pm-cookie-preferences {
+  position: fixed;
+  z-index: 99;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  min-height: 2.75rem;
+  border: 1px solid #b6a58a;
+  border-radius: 999px;
+  padding: 0.65rem 1rem;
+  color: #173b2f;
+  background: #fffefa;
+  box-shadow: 0 5px 18px rgba(23, 59, 47, 0.14);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.pm-contact-form {
+  display: grid;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.pm-contact-form label {
+  display: grid;
+  gap: 0.4rem;
+  color: #304539;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.pm-contact-form input,
+.pm-contact-form textarea {
+  width: 100%;
+  min-height: 2.9rem;
+  border: 1px solid #d4cebf;
+  border-radius: 0.65rem;
+  padding: 0.75rem 0.85rem;
+  color: #24352b;
+  background: #fffefa;
+}
+
+.pm-contact-form textarea {
+  min-height: 9rem;
+  resize: vertical;
+}
+
+.pm-contact-form button,
+.pm-public-primary {
+  display: inline-flex;
+  min-height: 3rem;
+  width: fit-content;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.8rem 1.4rem;
+  color: #fff;
+  background: #355e3b;
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.pm-contact-form button:hover,
+.pm-public-primary:hover {
+  background: #173b2f;
+}
+
+.pm-contact-form button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.pm-contact-note {
+  border-left: 3px solid #a68a45;
+  padding: 0.5rem 0 0.5rem 1rem;
+}
+
+@media (max-width: 480px) {
+  .pm-cookie-actions > * {
+    flex: 1 1 40%;
+  }
+}

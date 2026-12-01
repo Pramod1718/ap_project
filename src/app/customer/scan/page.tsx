@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ProductImage } from "@/components/ui/product-image";
 import {
   Html5Qrcode,
   Html5QrcodeSupportedFormats,
@@ -35,6 +36,8 @@ type CartItem = {
   } | null;
 };
 
+const productCache = new Map<string, Product>();
+
 export default function ScanPage() {
   const router = useRouter();
 
@@ -48,6 +51,7 @@ export default function ScanPage() {
   const [scanning, setScanning] = useState(false);
   const [loading, setLoading] = useState(false);
   const [product, setProduct] = useState<Product | null>(null);
+  const [productIsStale, setProductIsStale] = useState(false);
   const [message, setMessage] = useState("");
 
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -134,10 +138,7 @@ export default function ScanPage() {
       if (error) {
         console.error("Cart loading error:", error);
 
-        const errorMessage =
-          typeof error.message === "string"
-            ? error.message
-            : "Could not load your cart.";
+        const errorMessage = "We couldn't load your cart. Please try again.";
 
         setMessage(errorMessage);
 
@@ -160,10 +161,7 @@ export default function ScanPage() {
     } catch (error) {
       console.error("Unexpected cart loading error:", error);
 
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : "Something went wrong while loading your cart.";
+      const errorMessage = "We couldn't load your cart. Please try again.";
 
       setMessage(errorMessage);
 
@@ -179,14 +177,26 @@ export default function ScanPage() {
 
   useEffect(() => {
     if (accessReady && sessionId) {
-      void loadCart();
+      let active = true;
+      queueMicrotask(() => {
+        if (active) void loadCart();
+      });
+
+      return () => {
+        active = false;
+      };
     }
   }, [accessReady, sessionId, loadCart]);
 
   const findProduct = useCallback(async (barcode: string) => {
+    const cachedProduct = productCache.get(barcode);
+
     setLoading(true);
-    setMessage("");
-    setProduct(null);
+    setProduct(cachedProduct ?? null);
+    setProductIsStale(Boolean(cachedProduct));
+    setMessage(
+      cachedProduct ? "Refreshing the latest product and stock details..." : ""
+    );
 
     try {
       const supabase = createClient();
@@ -201,11 +211,18 @@ export default function ScanPage() {
 
       if (error) {
         console.error("Product lookup error:", error);
-        setMessage("Could not search for this product. Please try again.");
+        setMessage(
+          cachedProduct
+            ? "Showing previously loaded details. The latest price and stock could not be verified; scan again before adding this item."
+            : "Could not search for this product. Please try again."
+        );
         return;
       }
 
       if (!data) {
+        productCache.delete(barcode);
+        setProduct(null);
+        setProductIsStale(false);
         setMessage(`No product found for barcode ${barcode}.`);
         return;
       }
@@ -218,26 +235,41 @@ export default function ScanPage() {
 
       if (inventoryError || !inventory) {
         console.error("Inventory lookup error:", inventoryError);
-        setMessage(
-          "Stock information is unavailable for this product. Please contact staff."
+        setMessage(cachedProduct
+          ? "Showing previously loaded details. Current stock could not be verified; scan again before adding this item."
+          : "Stock information is unavailable for this product. Please contact staff."
         );
         return;
       }
 
       const stockQuantity = Number(inventory.stock_quantity);
 
-      setProduct({
+      const currentProduct = {
         ...data,
         price: Number(data.price),
         stock_quantity: stockQuantity,
-      } as Product);
+      } as Product;
+
+      productCache.delete(barcode);
+      productCache.set(barcode, currentProduct);
+      if (productCache.size > 50) {
+        const oldestBarcode = productCache.keys().next().value;
+        if (oldestBarcode) productCache.delete(oldestBarcode);
+      }
+
+      setProduct(currentProduct);
+      setProductIsStale(false);
 
       if (stockQuantity <= 0) {
         setMessage("This product is currently Out of Stock.");
       }
     } catch (error) {
       console.error("Unexpected product lookup error:", error);
-      setMessage("Something went wrong while searching for the product.");
+      setMessage(
+        cachedProduct
+          ? "Showing previously loaded details. Current price and stock could not be verified; scan again before adding this item."
+          : "Something went wrong while searching for the product."
+      );
     } finally {
       setLoading(false);
     }
@@ -412,11 +444,7 @@ export default function ScanPage() {
     } catch (error) {
       console.error("Add to cart error:", error);
 
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Could not add this product to your cart. Please try again."
-      );
+      setMessage("We couldn't add this product. Please check stock and try again.");
     } finally {
       setCartBusy(false);
     }
@@ -463,11 +491,7 @@ export default function ScanPage() {
     } catch (error) {
       console.error("Cart update error:", error);
 
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Could not update your cart. Please try again."
-      );
+      setMessage("We couldn't update your cart. Please check stock and try again.");
     } finally {
       setCartBusy(false);
     }
@@ -549,11 +573,7 @@ export default function ScanPage() {
     } catch (error) {
       console.error("Individual collection request error:", error);
 
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Could not request this product. Please try again."
-      );
+      setMessage("We couldn't request this product for collection. Please try again.");
     } finally {
       requestingItemRef.current = null;
       setRequestingItemId("");
@@ -665,10 +685,12 @@ export default function ScanPage() {
               </p>
 
               {product.image_url && (
-                <img
+                <ProductImage
                   src={product.image_url}
                   alt={product.name}
-                  className="mx-auto mb-5 max-h-48 rounded-xl object-contain"
+                  width={192}
+                  height={192}
+                  className="mx-auto mb-5 h-auto max-h-48 w-auto rounded-xl object-contain"
                 />
               )}
 
@@ -716,11 +738,18 @@ export default function ScanPage() {
 
               <button
                 onClick={() => void addToCart()}
-                disabled={cartBusy || product.stock_quantity <= 0}
+                disabled={
+                  cartBusy ||
+                  loading ||
+                  productIsStale ||
+                  product.stock_quantity <= 0
+                }
                 className="mt-5 w-full rounded-full bg-[#355E3B] px-6 py-4 font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:bg-gray-400 disabled:opacity-70"
               >
                 {cartBusy
                   ? "Adding..."
+                  : loading || productIsStale
+                    ? "Verifying latest price and stock..."
                   : product.stock_quantity <= 0
                     ? "Out of Stock"
                     : "Add to Cart"}
@@ -779,9 +808,11 @@ export default function ScanPage() {
                   >
                     <div className="flex gap-4">
                       {cartProduct.image_url && (
-                        <img
+                        <ProductImage
                           src={cartProduct.image_url}
                           alt={cartProduct.name}
+                          width={80}
+                          height={80}
                           className="h-20 w-20 rounded-xl bg-[#F7F5EE] object-contain"
                         />
                       )}

@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ProductImage } from "@/components/ui/product-image";
 import { createClient } from "@/lib/supabase/client";
 
 type TaskStatus = "pending" | "accepted" | "collected" | "cancelled";
@@ -958,9 +959,11 @@ export default function CustomerDashboard() {
                             >
                               <div className="flex min-w-0 items-center gap-3">
                                 {product?.image_url ? (
-                                  <img
+                                  <ProductImage
                                     src={product.image_url}
                                     alt=""
+                                    width={48}
+                                    height={48}
                                     className="h-12 w-12 shrink-0 rounded-lg border border-[#B6A58A]/30 bg-[#F7F5EE] object-contain"
                                   />
                                 ) : (
@@ -973,7 +976,7 @@ export default function CustomerDashboard() {
                                   <p className="truncate font-semibold text-[#173B2F]">
                                     {product?.name || "Product"}
                                   </p>
-                                  <p className="mt-0.5 text-xs text-[#6B756D]">
+                                  <p data-numeric className="mt-0.5 text-xs text-[#6B756D]">
                                     Quantity: {quantity}
                                   </p>
                                   <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#6B756D]">

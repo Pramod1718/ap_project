@@ -3,7 +3,26 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "PocketMart | Scan. Select. Collect.",
+  title: "PocketMart | In-store shopping, made simple",
+  description:
+    "Scan products as you shop in-store, choose what you want, and have your order prepared for collection with PocketMart.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: "PocketMart",
+    title: "PocketMart | In-store shopping, made simple",
+    description:
+      "Scan products as you shop in-store, choose what you want, and have your order prepared for collection with PocketMart.",
+    url: "/",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "PocketMart — Scan. Select. Collect.",
+      },
+    ],
+  },
 };
 
 const features = [
@@ -73,6 +92,9 @@ export default function Home() {
           <a href="#benefits" className="hover:text-[#355E3B]">
             Benefits
           </a>
+          <Link href="/contact" className="hover:text-[#355E3B]">
+            Contact
+          </Link>
         </div>
 
         <Link
@@ -85,20 +107,20 @@ export default function Home() {
 
       {/* Hero */}
       <section className="mx-auto grid max-w-7xl items-center gap-14 px-6 py-20 md:grid-cols-2 md:px-14 md:py-28">
-        <div>
+        <div data-gsap-intro suppressHydrationWarning>
           <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-[#B6A58A]/50 bg-[#B6A58A]/15 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-[#6F603F]">
-            A simpler way to shop
+            A better in-store shop
           </div>
 
           <h1 className="max-w-xl text-5xl font-semibold leading-[1.12] tracking-tight text-[#173B2F] md:text-7xl">
-            Shopping,
+            Your shop,
             <br />
-            <span className="text-[#A68A45]">reimagined.</span>
+            <span className="text-[#A68A45]">on your terms.</span>
           </h1>
 
           <p className="mt-7 max-w-lg text-base leading-8 text-[#687368] md:text-lg">
-            Scan what you need. Select what you love. Let our store team
-            prepare your order while you enjoy a simpler supermarket visit.
+            Scan products as you walk the aisles, choose what you need, and let
+            the store team prepare your order for collection during your visit.
           </p>
 
           <div className="mt-9 flex flex-wrap gap-4">
@@ -124,7 +146,7 @@ export default function Home() {
         </div>
 
         {/* Hero visual */}
-        <div className="relative">
+        <div className="relative" data-gsap-intro suppressHydrationWarning>
           <div className="absolute -right-5 -top-5 h-32 w-32 rounded-full bg-[#A68A45]/15 blur-2xl" />
 
           <div className="relative overflow-hidden rounded-[2rem] bg-[#173B2F] p-8 text-[#F7F5EE] shadow-2xl md:p-12">
@@ -197,7 +219,7 @@ export default function Home() {
         className="bg-[#EFEEE5] px-6 py-20 md:px-14 md:py-24"
       >
         <div className="mx-auto max-w-7xl">
-          <div className="max-w-xl">
+          <div className="max-w-xl" data-gsap-reveal suppressHydrationWarning>
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#A68A45]">
               How PocketMart works
             </p>
@@ -206,11 +228,13 @@ export default function Home() {
             </h2>
           </div>
 
-          <div className="mt-12 grid gap-5 md:grid-cols-3">
+          <div className="mt-12 grid divide-y divide-[#B6A58A]/50 md:grid-cols-3 md:divide-x md:divide-y-0">
             {features.map((feature) => (
               <article
                 key={feature.number}
-                className="rounded-3xl border border-[#B6A58A]/30 bg-[#F7F5EE] p-8 transition hover:-translate-y-1 hover:shadow-lg"
+                data-gsap-reveal
+                suppressHydrationWarning
+                className="py-7 first:pt-0 last:pb-0 md:px-8 md:py-5 md:first:pl-0 md:last:pr-0"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-bold text-[#A68A45]">
@@ -221,7 +245,7 @@ export default function Home() {
                   </span>
                 </div>
 
-                <h3 className="mt-10 text-xl font-semibold text-[#173B2F]">
+                <h3 className="mt-7 text-xl font-semibold text-[#173B2F] md:mt-10">
                   {feature.title}
                 </h3>
 
@@ -236,7 +260,11 @@ export default function Home() {
 
       {/* Benefits */}
       <section id="benefits" className="px-6 py-20 md:px-14 md:py-24">
-        <div className="mx-auto max-w-7xl rounded-[2rem] bg-[#A68A45] px-8 py-14 text-center text-white md:px-20">
+        <div
+          data-gsap-reveal
+          suppressHydrationWarning
+          className="mx-auto max-w-7xl rounded-[2rem] bg-[#A68A45] px-8 py-14 text-center text-white md:px-20"
+        >
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/75">
             A new way to experience your supermarket
           </p>
@@ -267,8 +295,16 @@ export default function Home() {
             PocketMart.
           </div>
           <p className="text-center text-xs text-[#687368]">
-  Scan. Select. Collect. © 2026 PocketMart.
-</p>
+            Scan. Select. Collect. © 2026 PocketMart.
+          </p>
+          <nav aria-label="Footer" className="flex items-center gap-5 text-sm">
+            <Link href="/privacy" className="text-[#59675B] hover:text-[#173B2F]">
+              Privacy
+            </Link>
+            <Link href="/contact" className="text-[#59675B] hover:text-[#173B2F]">
+              Contact
+            </Link>
+          </nav>
         </div>
       </footer>
     </main>

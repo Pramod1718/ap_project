@@ -34,6 +34,22 @@ type ProductForm = {
   stock_quantity: string;
 };
 
+const editableCoreFields = [
+  ["name", "Product name", "text"],
+  ["barcode", "Barcode", "text"],
+  ["brand", "Brand", "text"],
+  ["unit", "Unit", "text"],
+  ["price", "Price (₹)", "number"],
+  ["stock_quantity", "Stock quantity", "number"],
+] as const satisfies readonly (readonly [keyof ProductForm, string, "text" | "number"])[];
+
+const editableExtraFields = [
+  ["gst_rate", "GST rate (%)", "number"],
+  ["hsn_code", "HSN code", "text"],
+  ["gst_category", "GST category", "text"],
+  ["image_url", "Product image URL", "text"],
+] as const satisfies readonly (readonly [keyof ProductForm, string, "text" | "number"])[];
+
 function createForm(product: Product): ProductForm {
   return {
     name: product.name,
@@ -174,89 +190,94 @@ export default function ProductTable({
 
           <form
             onSubmit={saveProduct}
-            className="grid gap-5 sm:grid-cols-2"
+            className="grid gap-x-5 gap-y-4 sm:grid-cols-2"
           >
-            {(
-              [
-                ["name", "Product Name"],
-                ["barcode", "Barcode"],
-                ["brand", "Brand"],
-                ["unit", "Unit"],
-                ["price", "Price (₹)"],
-                ["gst_rate", "GST Rate (%)"],
-                ["hsn_code", "HSN Code"],
-                ["gst_category", "GST Category"],
-                ["image_url", "Product Image URL"],
-                ["stock_quantity", "Stock Quantity"],
-              ] as const
-            ).map(([field, label]) => (
+            <h3 className="text-sm font-semibold text-[#355E3B] sm:col-span-2">
+              Product details
+            </h3>
+            {editableCoreFields.map(([field, label, type]) => (
               <div key={field}>
-                <label className="mb-2 block text-sm font-medium text-[#304539]">
+                <label htmlFor={`edit-product-${field}`} className="pm-field-label">
                   {label}
+                  {["name", "barcode", "price", "stock_quantity"].includes(field) && (
+                    <span aria-hidden="true"> *</span>
+                  )}
                 </label>
-
                 <input
-                  type={
-                    field === "price" ||
-                    field === "gst_rate" ||
-                    field === "stock_quantity"
-                      ? "number"
-                      : "text"
-                  }
+                  id={`edit-product-${field}`}
+                  name={field}
+                  type={type}
+                  inputMode={type === "number" ? "decimal" : undefined}
                   required={
                     field === "name" ||
                     field === "barcode" ||
                     field === "price" ||
                     field === "stock_quantity"
                   }
-                  min={
-                    field === "price" ||
-                    field === "gst_rate" ||
-                    field === "stock_quantity"
-                      ? "0"
-                      : undefined
-                  }
-                  max={field === "gst_rate" ? "100" : undefined}
-                  step={
-                    field === "stock_quantity"
-                      ? "1"
-                      : field === "price" || field === "gst_rate"
-                        ? "0.01"
-                        : undefined
-                  }
+                  min={type === "number" ? "0" : undefined}
+                  step={field === "stock_quantity" ? "1" : field === "price" ? "0.01" : undefined}
                   value={form[field]}
+                  placeholder={field === "price" ? "0.00" : field === "stock_quantity" ? "0" : undefined}
                   disabled={saving}
                   onChange={(event) =>
                     updateField(field, event.target.value)
                   }
-                  className="w-full rounded-xl border border-[#DCD8CC] bg-[#FDFCF9] px-4 py-3 text-sm outline-none focus:border-[#355E3B] disabled:opacity-60"
+                  className="pm-field-control disabled:cursor-not-allowed disabled:opacity-60"
                 />
               </div>
             ))}
 
-            <div className="sm:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-[#304539]">
-                Description
-              </label>
-
-              <textarea
-                rows={3}
-                value={form.description}
-                disabled={saving}
-                onChange={(event) =>
-                  updateField("description", event.target.value)
-                }
-                className="w-full rounded-xl border border-[#DCD8CC] bg-[#FDFCF9] px-4 py-3 text-sm outline-none focus:border-[#355E3B] disabled:opacity-60"
-              />
-            </div>
+            <details className="rounded-xl border border-[#E8E4DA] bg-[#FBFAF7] p-4 sm:col-span-2">
+              <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold text-[#355E3B] focus-visible:outline-offset-2">
+                Optional product information
+              </summary>
+              <div className="mt-4 grid gap-x-5 gap-y-4 sm:grid-cols-2">
+                {editableExtraFields.map(([field, label, type]) => (
+                  <div key={field}>
+                    <label htmlFor={`edit-product-${field}`} className="pm-field-label">
+                      {label}
+                    </label>
+                    <input
+                      id={`edit-product-${field}`}
+                      name={field}
+                      type={type}
+                      inputMode={type === "number" ? "decimal" : undefined}
+                      min={type === "number" ? "0" : undefined}
+                      max={field === "gst_rate" ? "100" : undefined}
+                      step={field === "gst_rate" ? "0.01" : undefined}
+                      value={form[field]}
+                      placeholder={field === "gst_rate" ? "e.g. 5" : undefined}
+                      disabled={saving}
+                      onChange={(event) => updateField(field, event.target.value)}
+                      className="pm-field-control disabled:cursor-not-allowed disabled:opacity-60"
+                    />
+                  </div>
+                ))}
+                <div className="sm:col-span-2">
+                  <label htmlFor="edit-product-description" className="pm-field-label">
+                    Description
+                  </label>
+                  <textarea
+                    id="edit-product-description"
+                    name="description"
+                    rows={3}
+                    value={form.description}
+                    disabled={saving}
+                    onChange={(event) => updateField("description", event.target.value)}
+                    className="pm-field-control min-h-24 disabled:cursor-not-allowed disabled:opacity-60"
+                    placeholder="Add a short product description"
+                  />
+                </div>
+              </div>
+            </details>
 
             {message && (
               <div
                 role="status"
                 className={`rounded-xl p-3 text-sm sm:col-span-2 ${
                   isError
-                    ? "border border-red-200 bg-red-50 text-red-700"
-                    : "border border-green-200 bg-green-50 text-green-800"
+                    ? "border border-[#E8C5BD] bg-[#FFF1ED] text-[#7E3327]"
+                    : "border border-[#BDD2BE] bg-[#EDF5ED] text-[#265335]"
                 }`}
               >
                 {message}
@@ -269,7 +290,7 @@ export default function ProductTable({
                 disabled={saving}
                 className="rounded-xl bg-[#355E3B] px-6 py-3 text-sm font-semibold text-white hover:bg-[#173B2F] disabled:opacity-60"
               >
-                {saving ? "Saving..." : "Save Changes"}
+                {saving ? "Saving..." : "Save changes"}
               </button>
 
               <button
@@ -286,15 +307,19 @@ export default function ProductTable({
       )}
 
       <div className="mb-5">
+        <label htmlFor="product-search" className="sr-only">
+          Search products by name, barcode or brand
+        </label>
         <input
+          id="product-search"
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search by product name, barcode or brand..."
-          className="w-full rounded-xl border border-[#DCD8CC] bg-white px-4 py-3 text-sm text-[#26372D] outline-none focus:border-[#355E3B] sm:max-w-md"
+          className="pm-field-control bg-white sm:max-w-md"
         />
 
-        <p className="mt-2 text-xs text-[#81897F]">
+        <p className="mt-2 text-xs text-[#81897F]" role="status" aria-live="polite">
           Showing {filteredProducts.length} of {products.length} products
         </p>
       </div>
@@ -374,6 +399,7 @@ export default function ProductTable({
                     <button
                       type="button"
                       onClick={() => startEditing(product)}
+                      aria-label={`Edit ${product.name}`}
                       className="rounded-lg bg-[#355E3B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#173B2F]"
                     >
                       Edit

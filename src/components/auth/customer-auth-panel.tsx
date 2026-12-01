@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { trackPocketMartEvent } from "@/lib/analytics";
 import AuthPageShell, {
   AuthPanelBrand,
 } from "@/components/auth/auth-page-shell";
@@ -98,7 +99,7 @@ export default function CustomerAuthPanel() {
       });
 
       if (error) {
-        setLoginError(error.message);
+        setLoginError("Email or password is incorrect. Please try again.");
         return;
       }
 
@@ -107,6 +108,7 @@ export default function CustomerAuthPanel() {
         return;
       }
 
+      trackPocketMartEvent("account_login");
       setLoginSuccess("Login successful! Opening your dashboard...");
 
       router.push("/customer/dashboard");
@@ -135,11 +137,13 @@ export default function CustomerAuthPanel() {
       const supabase = createClient();
 
       const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-        redirectTo: "https://pocketmart-pramod1718.vercel.app/reset-password",
+        redirectTo: new URL("/reset-password", window.location.origin).toString(),
       });
 
       if (error) {
-        setLoginError(error.message);
+        setLoginError(
+          "We couldn't send a reset email. Check the address and try again.",
+        );
         return;
       }
 
@@ -230,10 +234,13 @@ export default function CustomerAuthPanel() {
       });
 
       if (error) {
-        setSignupError(error.message);
+        setSignupError(
+          "We couldn't create your account with those details. Please check your information and try again.",
+        );
         return;
       }
 
+      trackPocketMartEvent("account_signup");
       setSignupSuccess(
         "Your account has been created! Please check your email and click the confirmation link to activate your account.",
       );
@@ -490,12 +497,16 @@ export default function CustomerAuthPanel() {
                     type="tel"
                     inputMode="tel"
                     autoComplete="tel"
-                    placeholder="Enter your mobile number"
+                    placeholder="+91 98765 43210"
+                    aria-describedby="signup-mobile-help"
                     value={mobile}
                     onChange={(event) => setMobile(event.target.value)}
                     className={inputClass}
                     required
                   />
+                  <p id="signup-mobile-help" className="pm-auth-passwordHint">
+                    Add your country code if it is outside India.
+                  </p>
                 </div>
 
                 <div className={"pm-auth-field"}>

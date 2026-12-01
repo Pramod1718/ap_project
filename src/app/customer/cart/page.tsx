@@ -1,10 +1,12 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { ProductImage } from "@/components/ui/product-image";
+import { CartSkeleton } from "@/components/ui/skeleton";
 
 type CartItem = {
   id: string;
@@ -18,6 +20,10 @@ type CartItem = {
     unit: string | null;
   } | null;
   stock_quantity: number;
+};
+
+type CartQueryItem = Omit<CartItem, "stock_quantity" | "products"> & {
+  products: NonNullable<CartItem["products"]> | NonNullable<CartItem["products"]>[] | null;
 };
 
 type CheckoutStep = "cart" | "confirmation" | "payment";
@@ -85,6 +91,19 @@ function formatPrice(amount: number) {
   return `₹${amount.toFixed(2)}`;
 }
 
+function getCheckoutIdempotencyKey(sessionId: string) {
+  const storageKey = `pocketmart.checkout.${sessionId}`;
+  const existingKey = window.sessionStorage.getItem(storageKey);
+
+  if (existingKey && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(existingKey)) {
+    return { storageKey, idempotencyKey: existingKey };
+  }
+
+  const idempotencyKey = window.crypto.randomUUID();
+  window.sessionStorage.setItem(storageKey, idempotencyKey);
+  return { storageKey, idempotencyKey };
+}
+
 export default function CustomerCartPage() {
   const router = useRouter();
 
@@ -95,6 +114,8 @@ export default function CustomerCartPage() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartLoading, setCartLoading] = useState(false);
   const [cartBusy, setCartBusy] = useState(false);
+  const [undoItem, setUndoItem] = useState<CartItem | null>(null);
+  const undoTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [errorMessage, setErrorMessage] = useState("");
   const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>("cart");
@@ -107,6 +128,22 @@ export default function CustomerCartPage() {
   const [paymentBusy, setPaymentBusy] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState("");
   const [verificationPending, setVerificationPending] = useState(false);
+
+  useEffect(
+    () => () => {
+      if (undoTimeoutRef.current) clearTimeout(undoTimeoutRef.current);
+    },
+    []
+  );
+
+  function offerUndo(item: CartItem) {
+    if (undoTimeoutRef.current) clearTimeout(undoTimeoutRef.current);
+    setUndoItem(item);
+    undoTimeoutRef.current = setTimeout(() => {
+      setUndoItem(null);
+      undoTimeoutRef.current = null;
+    }, 7000);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -193,11 +230,18 @@ export default function CustomerCartPage() {
 
       if (error) throw error;
 
-      const items = data || [];
+      const items = (data || []) as CartQueryItem[];
 
-      const productIds = items
-        .map((item: any) => item.products?.id)
-        .filter(Boolean);
+      const productIds = [
+        ...new Set(
+          items.flatMap((item) => {
+            const product = Array.isArray(item.products)
+              ? item.products[0]
+              : item.products;
+            return product ? [product.id] : [];
+          }),
+        ),
+      ];
 
       let inventory: {
         product_id: string;
@@ -224,42 +268,61 @@ export default function CustomerCartPage() {
       );
 
       setCart(
-        items.map((item: any) => ({
-          ...item,
-          stock_quantity: stockMap.get(item.products?.id) ?? 0,
-        })) as CartItem[]
+        items.map((item) => {
+          const product = Array.isArray(item.products)
+            ? item.products[0] ?? null
+            : item.products;
+
+          return {
+            ...item,
+            products: product,
+            stock_quantity: product
+              ? stockMap.get(product.id) ?? 0
+              : 0,
+          };
+        }),
       );
     } catch (error) {
       console.error("Cart loading error:", error);
-
-      const message =
-        typeof error === "object" &&
-        error !== null &&
-        "message" in error &&
-        typeof error.message === "string"
-          ? error.message
-          : "Could not load your cart.";
-
-      setErrorMessage(message);
+      setErrorMessage("We couldn't load your cart. Refresh the page to try again.");
     } finally {
       setCartLoading(false);
     }
   }, [sessionId]);
 
   useEffect(() => {
-    if (sessionId) void loadCart();
+    if (!sessionId) return;
+
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void loadCart();
+    });
+
+    return () => {
+      active = false;
+    };
   }, [sessionId, loadCart]);
 
   // Update quantity through the database stock-validation RPC.
   async function changeQuantity(item: CartItem, change: number) {
     if (!sessionId || cartBusy || item.status !== "active") return;
 
+    const previousCart = cart;
+    const newQuantity = item.quantity + change;
     setCartBusy(true);
     setErrorMessage("");
+    setCart((current) =>
+      newQuantity <= 0
+        ? current.filter((cartItem) => cartItem.id !== item.id)
+        : current.map((cartItem) =>
+            cartItem.id === item.id
+              ? { ...cartItem, quantity: newQuantity }
+              : cartItem
+          )
+    );
 
     try {
       const supabase = createClient();
-      const newQuantity = item.quantity + change;
 
       if (newQuantity <= 0) {
         const { error } = await supabase
@@ -270,6 +333,7 @@ export default function CustomerCartPage() {
           .eq("status", "active");
 
         if (error) throw error;
+        offerUndo(item);
       } else {
         if (!item.products?.id) {
           throw new Error("Product details are unavailable.");
@@ -290,11 +354,10 @@ export default function CustomerCartPage() {
       await loadCart();
     } catch (error) {
       console.error("Cart quantity update error:", error);
+      setCart(previousCart);
 
       setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "Could not update the quantity. Please try again."
+        "We couldn't update the quantity. Check stock availability and try again."
       );
     } finally {
       setCartBusy(false);
@@ -303,9 +366,15 @@ export default function CustomerCartPage() {
 
   async function removeItem(itemId: string) {
     if (!sessionId || cartBusy) return;
+    const item = cart.find(
+      (cartItem) => cartItem.id === itemId && cartItem.status === "active"
+    );
+    if (!item) return;
 
+    const previousCart = cart;
     setCartBusy(true);
     setErrorMessage("");
+    setCart((current) => current.filter((cartItem) => cartItem.id !== itemId));
 
     try {
       const supabase = createClient();
@@ -319,10 +388,64 @@ export default function CustomerCartPage() {
 
       if (error) throw error;
 
+      offerUndo(item);
       await loadCart();
     } catch (error) {
       console.error("Cart item removal error:", error);
+      setCart(previousCart);
       setErrorMessage("Could not remove this product. Please try again.");
+    } finally {
+      setCartBusy(false);
+    }
+  }
+
+  async function undoRemove() {
+    if (!undoItem || !sessionId || cartBusy) return;
+
+    const item = undoItem;
+    const previousCart = cart;
+    if (undoTimeoutRef.current) {
+      clearTimeout(undoTimeoutRef.current);
+      undoTimeoutRef.current = null;
+    }
+    setUndoItem(null);
+    setCartBusy(true);
+    setErrorMessage("");
+    setCart((current) => {
+      if (current.some((cartItem) => cartItem.id === item.id)) return current;
+      return [...current, item].sort(
+        (left, right) =>
+          (left.products?.name ?? "").localeCompare(right.products?.name ?? "")
+      );
+    });
+
+    try {
+      const productId = item.products?.id;
+      if (!productId) {
+        throw new Error("Product details are unavailable.");
+      }
+
+      const supabase = createClient();
+      const { error } = await supabase.rpc(
+        "set_shopping_cart_item_quantity",
+        {
+          p_shopping_session_id: sessionId,
+          p_product_id: productId,
+          p_quantity: item.quantity,
+        }
+      );
+      if (error) throw error;
+
+      await loadCart();
+    } catch (error) {
+      console.error("Cart undo error:", error);
+      setCart(previousCart);
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not restore this product. Please try again."
+      );
+      await loadCart();
     } finally {
       setCartBusy(false);
     }
@@ -331,6 +454,7 @@ export default function CustomerCartPage() {
   async function submitCheckout() {
     if (
       checkoutBusy ||
+      checkoutBill ||
       !sessionId ||
       submittedItems.length === 0
     ) {
@@ -342,9 +466,12 @@ export default function CustomerCartPage() {
 
     try {
       const supabase = createClient();
+      const { storageKey, idempotencyKey } =
+        getCheckoutIdempotencyKey(sessionId);
 
       const { data, error } = await supabase.rpc(
-        "submit_cart_for_checkout"
+        "submit_cart_for_checkout_idempotent",
+        { p_idempotency_key: idempotencyKey }
       );
 
       if (error) throw error;
@@ -373,20 +500,19 @@ export default function CustomerCartPage() {
         bill_status: result.bill_status,
       });
 
+      try {
+        window.sessionStorage.setItem(storageKey, window.crypto.randomUUID());
+      } catch (storageError) {
+        console.warn("Could not rotate the checkout idempotency key:", storageError);
+      }
+
       setPaymentChoice(null);
       setCheckoutStep("payment");
     } catch (error) {
       console.error("Checkout submission error:", error);
-
-      const message =
-        typeof error === "object" &&
-        error !== null &&
-        "message" in error &&
-        typeof error.message === "string"
-          ? error.message
-          : "Checkout failed. Please try again.";
-
-      setErrorMessage(message);
+      setErrorMessage(
+        "We couldn't prepare your checkout. Review your cart and try again."
+      );
     } finally {
       setCheckoutBusy(false);
     }
@@ -464,9 +590,7 @@ export default function CustomerCartPage() {
             console.error("Payment verification error:", error);
             setVerificationPending(true);
             setPaymentMessage(
-              error instanceof Error
-                ? error.message
-                : "Payment confirmation is pending. Please do not pay again."
+              "Payment confirmation is still pending. Please do not pay again; refresh your order status or contact the store."
             );
           } finally {
             setPaymentBusy(false);
@@ -491,9 +615,7 @@ export default function CustomerCartPage() {
     } catch (error) {
       console.error("Online payment start error:", error);
       setPaymentMessage(
-        error instanceof Error
-          ? error.message
-          : "Could not start online payment. Please try again."
+        "We couldn't start online payment. Your order is unchanged; please try again."
       );
       setPaymentBusy(false);
     }
@@ -571,13 +693,13 @@ export default function CustomerCartPage() {
 
               {sessionCode && (
                 <span className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold">
-                  Shopping ID: {sessionCode}
+                  Shopping ID: <span data-numeric>{sessionCode}</span>
                 </span>
               )}
             </div>
           </header>
 
-          <div className="p-5 sm:p-8">
+          <div className="p-5 sm:p-8" aria-busy={cartBusy}>
             {errorMessage && (
               <p
                 role="alert"
@@ -615,7 +737,7 @@ export default function CustomerCartPage() {
                     <span className="text-gray-600">
                       Requested products
                     </span>
-                    <span className="font-semibold text-[#173B2F]">
+                    <span data-numeric className="font-semibold text-[#173B2F]">
                       {submittedItems.length}
                     </span>
                   </div>
@@ -624,7 +746,7 @@ export default function CustomerCartPage() {
                     <span className="text-gray-600">
                       Estimated total
                     </span>
-                    <span className="font-bold text-[#355E3B]">
+                    <span data-numeric className="font-bold text-[#355E3B]">
                       {hasUnavailableRequestedProducts
                         ? "Unavailable"
                         : formatPrice(requestedTotal)}
@@ -676,20 +798,20 @@ export default function CustomerCartPage() {
 
                   {checkoutBill && (
                     <div className="mt-5 rounded-xl border border-[#B6A58A]/50 bg-white p-5">
-                      <p className="text-sm text-gray-500">
+                      <p data-numeric className="text-sm text-gray-500">
                         Bill Number: #{checkoutBill.bill_number}
                       </p>
 
                       <div className="mt-3 flex justify-between text-sm text-gray-600">
                         <span>Subtotal</span>
-                        <span>
+                        <span data-numeric>
                           {formatPrice(checkoutBill.subtotal)}
                         </span>
                       </div>
 
                       <div className="mt-2 flex justify-between text-sm text-gray-600">
                         <span>GST</span>
-                        <span>
+                        <span data-numeric>
                           {formatPrice(checkoutBill.gst_total)}
                         </span>
                       </div>
@@ -699,7 +821,7 @@ export default function CustomerCartPage() {
                           Total to Pay
                         </span>
 
-                        <span className="text-xl font-bold text-[#355E3B]">
+                        <span data-numeric className="text-xl font-bold text-[#355E3B]">
                           {formatPrice(checkoutBill.total_amount)}
                         </span>
                       </div>
@@ -765,7 +887,8 @@ export default function CustomerCartPage() {
                         type="button"
                         onClick={() => void startOnlinePayment()}
                         disabled={paymentBusy || verificationPending || !checkoutBill}
-                        className="w-full rounded-full bg-[#355E3B] px-6 py-4 font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
+                        data-numeric
+                        className="pm-tabular-nums w-full rounded-full bg-[#355E3B] px-6 py-4 font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {verificationPending
                           ? "Payment Confirmation Pending"
@@ -820,9 +943,7 @@ export default function CustomerCartPage() {
                 </Link>
               </div>
             ) : cartLoading && cart.length === 0 ? (
-              <p className="rounded-2xl bg-[#F7F5EE] p-8 text-center text-[#6B756D]">
-                Loading your cart...
-              </p>
+              <CartSkeleton />
             ) : cart.length === 0 ? (
               <div className="rounded-2xl bg-[#F7F5EE] p-6 text-center sm:p-10">
                 <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#A68A45]/10 text-2xl">
@@ -851,7 +972,7 @@ export default function CustomerCartPage() {
                     My Products
                   </h2>
 
-                  <span className="rounded-full bg-[#F7F5EE] px-3 py-1.5 text-sm font-semibold text-[#355E3B]">
+                  <span data-numeric className="rounded-full bg-[#F7F5EE] px-3 py-1.5 text-sm font-semibold text-[#355E3B]">
                     {itemCount} {itemCount === 1 ? "item" : "items"}
                   </span>
                 </div>
@@ -876,9 +997,11 @@ export default function CustomerCartPage() {
                       className="grid gap-4 rounded-2xl border border-[#B6A58A]/40 p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:p-5"
                     >
                       {product?.image_url ? (
-                        <img
+                        <ProductImage
                           src={product.image_url}
                           alt={product.name}
+                          width={96}
+                          height={96}
                           className="h-20 w-20 rounded-xl bg-[#F7F5EE] object-contain sm:h-24 sm:w-24"
                         />
                       ) : (
@@ -911,17 +1034,17 @@ export default function CustomerCartPage() {
 
                         {product ? (
                           <>
-                            <p className="mt-1 text-sm text-gray-600">
+                            <p data-numeric className="mt-1 text-sm text-gray-600">
                               {formatPrice(unitPrice)}{" "}
                               {product.unit ? `/ ${product.unit}` : "each"}
                             </p>
 
-                            <p className="mt-2 font-semibold text-[#355E3B]">
+                            <p data-numeric className="mt-2 font-semibold text-[#355E3B]">
                               Subtotal:{" "}
                               {formatPrice(unitPrice * item.quantity)}
                             </p>
 
-                            <p className="mt-1 text-xs text-gray-500">
+                            <p data-numeric className="mt-1 text-xs text-gray-500">
                               Available stock: {item.stock_quantity}
                             </p>
 
@@ -942,7 +1065,7 @@ export default function CustomerCartPage() {
 
                       <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
                         {isSubmitted ? (
-                          <div className="text-sm font-semibold text-[#765D27]">
+                          <div data-numeric className="text-sm font-semibold text-[#765D27]">
                             Quantity: {item.quantity}
                           </div>
                         ) : (
@@ -958,7 +1081,7 @@ export default function CustomerCartPage() {
                                 −
                               </button>
 
-                              <span className="min-w-6 text-center font-semibold text-[#173B2F]">
+                              <span data-numeric className="min-w-6 text-center font-semibold text-[#173B2F]">
                                 {item.quantity}
                               </span>
 
@@ -1015,7 +1138,7 @@ export default function CustomerCartPage() {
                   </div>
 
                   <p className="mt-2 text-sm text-gray-600">
-                    Only products marked "Requested for Collection"
+                    Only products marked &quot;Requested for Collection&quot;
                     are included in this checkout estimate.
                   </p>
 
@@ -1077,6 +1200,26 @@ export default function CustomerCartPage() {
           Scan. Select. Collect.
         </p>
       </div>
+      {undoItem && (
+        <div
+          role="status"
+          className="pm-safe-area fixed inset-x-0 bottom-0 z-40 flex justify-center"
+        >
+          <div className="flex w-full max-w-xl items-center justify-between gap-4 rounded-2xl border border-[#B6A58A]/60 bg-white p-3 shadow-xl sm:mb-4">
+            <p className="min-w-0 text-sm text-[#173B2F]">
+              Removed {undoItem.products?.name ?? "product"}.
+            </p>
+            <button
+              type="button"
+              onClick={() => void undoRemove()}
+              disabled={cartBusy}
+              className="min-h-11 shrink-0 rounded-full px-4 font-semibold text-[#355E3B] hover:bg-[#F7F5EE] disabled:opacity-50"
+            >
+              Undo
+            </button>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
