@@ -1550,3 +1550,36 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Entrance motion for the customer login and signup experience. */
+@keyframes pm-auth-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.pm-auth-intro {
+  animation: pm-auth-enter 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.pm-auth-authCard {
+  animation: pm-auth-enter 760ms cubic-bezier(0.2, 0.8, 0.2, 1) 90ms both;
+}
+
+.pm-auth-footer {
+  animation: pm-auth-enter 520ms ease 240ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-auth-intro,
+  .pm-auth-authCard,
+  .pm-auth-footer {
+    animation: none !important;
+  }
+}
