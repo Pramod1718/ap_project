@@ -22,7 +22,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const limit = await enforceUserRateLimit(supabase, "payments:razorpay-order", 5, 60);
+    const limit = await enforceUserRateLimit(supabase, "payments:razorpay-order");
     if (!limit.allowed) {
       return NextResponse.json(
         { error: limit.unavailable ? "Security service temporarily unavailable." : "Too many payment requests. Please wait before trying again." },
