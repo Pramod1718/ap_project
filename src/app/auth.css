@@ -170,10 +170,6 @@
     clip-path 460ms cubic-bezier(0.22, 0.8, 0.24, 1);
 }
 
-.pm-auth-authCardSignup .pm-auth-blade {
-  transform: translate3d(-92.3%, 0, 0);
-  clip-path: polygon(0 0, 100% 0, 76% 100%, 0 100%);
-}
 
 .pm-auth-welcomeContent {
   display: flex;
@@ -865,10 +861,6 @@
     border-radius: 22px 22px 0 0;
   }
 
-  .pm-auth-authCardSignup .pm-auth-blade {
-    transform: translate3d(12px, 0, 0);
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 83%);
-  }
 
   .pm-auth-welcomeContent {
     position: relative;
