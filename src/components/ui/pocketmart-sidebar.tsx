@@ -26,6 +26,7 @@ const roleItems: Record<SidebarRole, SidebarItem[]> = {
   ],
   customer: [
     { label: "Dashboard", href: "/customer/dashboard", icon: "dashboard" },
+    { label: "Storefront Demo", href: "/customer/storefront", icon: "products" },
     { label: "Scan Products", href: "/customer/scan", icon: "scan" },
     { label: "My Cart", href: "/customer/cart", icon: "cart" },
     { label: "My Orders", href: "/customer/dashboard#orders", icon: "orders" },
