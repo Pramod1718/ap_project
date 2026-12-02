@@ -1,6 +1,6 @@
 
 import type { Metadata, Viewport } from "next";
-import { Manrope } from "next/font/google";
+import { Lato, Playfair_Display } from "next/font/google";
 import { CommandMenu } from "@/components/ui/command-menu";
 import { MotionProvider } from "@/components/ui/motion-provider";
 import "./globals.css";
@@ -11,9 +11,18 @@ import "lenis/dist/lenis.css";
 import CookieConsent from "@/components/privacy/cookie-consent";
 import { siteUrl } from "@/lib/site";
 
-const manrope = Manrope({
-  variable: "--font-manrope-sans",
+const lato = Lato({
+  variable: "--font-lato",
   subsets: ["latin"],
+  weight: ["400", "700", "900"],
+  display: "swap",
+});
+
+const playfairDisplay = Playfair_Display({
+  variable: "--font-playfair-display",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -63,7 +72,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${manrope.variable} h-full antialiased`}
+      className={`${lato.variable} ${playfairDisplay.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <MotionProvider />

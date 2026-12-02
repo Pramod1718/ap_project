@@ -107,21 +107,23 @@ export default function AuthPageShell({
             .filter(Boolean)
             .join(" ")}
         >
-          <div className="pm-auth-blade">
-            <div className="pm-auth-welcomeContent">
-              <span className="pm-auth-welcomeBrand">
-                <span className="pm-auth-welcomeMark">
-                  <BasketIcon className="pm-auth-welcomeIcon" />
-                </span>
-                <span className="pm-auth-welcomeBrandName">PocketMart</span>
+          <div className="pm-auth-blade" aria-hidden="true" />
+          <div className="pm-auth-curtain-shape2" aria-hidden="true" />
+          <div
+            className={`pm-auth-welcomeContent ${signupMode ? "pm-auth-welcomeSignup" : "pm-auth-welcomeLogin"}`}
+          >
+            <span className="pm-auth-welcomeBrand">
+              <span className="pm-auth-welcomeMark">
+                <BasketIcon className="pm-auth-welcomeIcon" />
               </span>
-              <span className="pm-auth-welcomeKicker">
-                SCAN · SELECT · COLLECT
-              </span>
-              <h2 className="pm-auth-welcomeTitle">{welcomeTitle}</h2>
-              <p className="pm-auth-welcomeText">{welcomeText}</p>
-              <span className="pm-auth-welcomeAccent" />
-            </div>
+              <span className="pm-auth-welcomeBrandName">PocketMart</span>
+            </span>
+            <span className="pm-auth-welcomeKicker">
+              SCAN · SELECT · COLLECT
+            </span>
+            <h2 className="pm-auth-welcomeTitle">{welcomeTitle}</h2>
+            <p className="pm-auth-welcomeText">{welcomeText}</p>
+            <span className="pm-auth-welcomeAccent" />
           </div>
 
           {modeSwitch && (

@@ -11,7 +11,7 @@ import AuthPageShell, {
 
 type AuthMode = "login" | "signup";
 
-const AUTH_PAGE_TURN_MS = 760;
+const AUTH_PAGE_TURN_MS = 900;
 
 function EyeIcon({ hidden }: { hidden: boolean }) {
   return (
@@ -273,11 +273,11 @@ export default function CustomerAuthPanel() {
     try {
       const supabase = createClient();
 
+      const cleanEmail = email.trim().toLowerCase();
       const { error } = await supabase.auth.signUp({
-        email: email.trim(),
+        email: cleanEmail,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
           data: {
             full_name: fullName.trim(),
             phone: mobile.trim(),
@@ -293,10 +293,7 @@ export default function CustomerAuthPanel() {
       }
 
       trackPocketMartEvent("account_signup");
-      setSignupSuccess(
-        "Your account has been created! Please check your email and click the confirmation link to activate your account.",
-      );
-
+      router.push(`/verify-email?email=${encodeURIComponent(cleanEmail)}`);
       setPassword("");
       setConfirmPassword("");
       setShowSignupPassword(false);
@@ -655,7 +652,7 @@ export default function CustomerAuthPanel() {
                       }
                       className={"pm-auth-checkbox"}
                     />
-                    <span>I agree to the Terms and Conditions.</span>
+                    <span>I agree to the <Link href="/terms" className="font-semibold text-[#355E3B] underline decoration-[#A68A45] underline-offset-2">Terms and Conditions</Link>.</span>
                   </label>
                   <label className={"pm-auth-termsLabel"}>
                     <input
@@ -666,7 +663,7 @@ export default function CustomerAuthPanel() {
                       }
                       className={"pm-auth-checkbox"}
                     />
-                    <span>I agree to the Privacy Policy.</span>
+                    <span>I agree to the <Link href="/privacy" className="font-semibold text-[#355E3B] underline decoration-[#A68A45] underline-offset-2">Privacy Policy</Link>.</span>
                   </label>
                 </div>
 

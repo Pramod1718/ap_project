@@ -722,6 +722,27 @@
   text-align: center;
 }
 
+
+/* Desktop signup grows with its content instead of scrolling inside the card. */
+@media (min-width: 901px) {
+  .pm-auth-authCardSignup {
+    height: 940px;
+    min-height: 940px;
+  }
+
+  .pm-auth-formPanel {
+    max-height: none;
+    overflow-y: visible;
+    overscroll-behavior: auto;
+  }
+}
+
+.pm-auth-pageTitle,
+.pm-auth-welcomeTitle,
+.pm-auth-formTitle {
+  font-family: var(--font-playfair-display), Georgia, "Times New Roman", serif;
+}
+
 @media (max-width: 900px) and (min-width: 701px) {
   .pm-auth-page {
     padding-right: 24px;
