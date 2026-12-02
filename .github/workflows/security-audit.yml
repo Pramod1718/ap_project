@@ -1,4 +1,4 @@
-name: Security audit
+name: Security audit (moderate and above)
 
 on:
   pull_request:
@@ -26,4 +26,4 @@ jobs:
           cache: npm
 
       - name: Audit locked dependencies
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=moderate
