@@ -1,4 +1,4 @@
-name: Fix dependency advisories
+name: Dependency advisory check
 
 on:
   pull_request:
@@ -8,33 +8,25 @@ on:
       - reopened
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  fix-dependencies:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'Pramod1718'
+  audit-dependencies:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the PR branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
-      - name: Apply compatible security updates
-        run: npm audit fix
+      - name: Install dependencies
+        run: npm ci
 
-      - name: Commit lockfile updates
-        run: |
-          if ! git diff --quiet -- package.json package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package.json package-lock.json
-            git commit -m "fix: update vulnerable npm dependencies"
-            git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
-          fi
+      - name: Audit dependencies
+        run: npm audit --audit-level=moderate
