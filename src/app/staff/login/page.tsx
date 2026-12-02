@@ -38,6 +38,7 @@ export default function StaffLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [isSuccess, setIsSuccess] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -106,8 +107,11 @@ export default function StaffLoginPage() {
         return;
       }
 
-      router.replace("/staff/dashboard");
-      router.refresh();
+      setIsSuccess(true);
+      window.setTimeout(() => {
+        router.replace("/staff/dashboard");
+        router.refresh();
+      }, 1050);
     } catch (error) {
       console.error("PocketMart staff login error:", error);
       setErrorMessage("Unable to connect to PocketMart. Please try again.");
@@ -133,7 +137,7 @@ export default function StaffLoginPage() {
       footerText="Secure access for authorised PocketMart staff."
     >
       <section
-        className="pm-auth-formPanel pm-auth-loginPanel"
+        className="pm-auth-formPanel pm-auth-loginPanel pm-staff-login-panel"
         aria-labelledby="staff-login-title"
       >
         <div className="pm-auth-formContents">
@@ -243,6 +247,22 @@ export default function StaffLoginPage() {
           <p className="pm-auth-panelNote">
             Staff accounts are provided by the PocketMart administrator.
           </p>
+        </div>
+        <div
+          className={`pm-staff-login-success ${isSuccess ? "is-visible" : ""}`}
+          role="status"
+          aria-live="polite"
+          aria-hidden={!isSuccess}
+        >
+          <span className="pm-staff-success-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="m5 12.5 4.2 4.2L19 7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </span>
+          <p className="pm-staff-success-kicker">ACCESS VERIFIED</p>
+          <h3>Welcome to PocketMart</h3>
+          <p>Preparing your staff workspace</p>
+          <span className="pm-staff-success-progress" aria-hidden="true"><span /></span>
         </div>
       </section>
     </AuthPageShell>
