@@ -7,3 +7,8 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+
+## Superpowers workflow
+
+At the start of software-development tasks, check the applicable skills in `.agents/skills/` and follow them before planning or editing. Use `using-superpowers` as the workflow entry point, then load the relevant skill such as brainstorming, systematic-debugging, test-driven-development, writing-plans, executing-plans, or verification-before-completion. User instructions and existing project rules take precedence. Do not claim tests or verification passed unless they were actually run.
