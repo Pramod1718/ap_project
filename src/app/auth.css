@@ -2030,3 +2030,41 @@
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Let the desktop signup form determine the card height instead of scrolling
+   inside a fixed-height panel. The page itself becomes scrollable. */
+@media (min-width: 701px) {
+  .pm-auth-authCard.pm-auth-customerCard.pm-auth-authCardSignup {
+    height: auto;
+    min-height: 920px;
+    overflow: visible;
+  }
+
+  .pm-auth-authCardSignup.pm-auth-customerCard .pm-auth-signupPanelActive {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: 43%;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    margin-left: 53%;
+    overflow: visible;
+    padding: 42px 20px 54px;
+    transform: none;
+  }
+
+  .pm-auth-authCardSignup.pm-auth-customerCard .pm-auth-signupPanelActive .pm-auth-formContents {
+    max-width: 430px;
+  }
+
+  .pm-auth-authCard.pm-auth-customerCard.pm-auth-authCardSignup .pm-auth-curtain-shape2 {
+    pointer-events: none;
+  }
+
+  .pm-auth-customerCard .pm-auth-formPanel {
+    max-height: none;
+    overflow: visible;
+  }
+}
