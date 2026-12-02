@@ -598,23 +598,30 @@ export default function StaffDashboard() {
   };
 
   async function acceptTask(taskId: string) {
+    if (acceptingId) return;
     setAcceptingId(taskId);
     setError("");
     setMessage("");
 
-    const { error: rpcError } = await supabase.rpc(
-      "accept_staff_task",
-      { p_task_id: taskId }
-    );
+    try {
+      const { error: rpcError } = await supabase.rpc(
+        "accept_staff_task",
+        { p_task_id: taskId }
+      );
 
-    if (rpcError) {
-      setError(rpcError.message);
-    } else {
+      if (rpcError) {
+        setError(rpcError.message);
+        return;
+      }
+
       setMessage("Task accepted successfully.");
       await loadDashboard(false);
+    } catch (acceptError) {
+      console.error("Task acceptance failed:", acceptError);
+      setError(acceptError instanceof Error ? acceptError.message : "Could not accept this request. Please refresh and try again.");
+    } finally {
+      setAcceptingId(null);
     }
-
-    setAcceptingId(null);
   }
 
   async function assignCounter(taskId: string) {
@@ -906,6 +913,31 @@ export default function StaffDashboard() {
               </div>
               <span>{activeTasks.length} active</span>
             </div>
+            {availableTasks.length > 0 && (
+              <div className="pm-staff-mobile-accept-list" aria-label="Requests ready to accept">
+                {availableTasks.map((task) => {
+                  const product = task.cart_items?.products;
+                  return (
+                    <article className="pm-staff-mobile-accept-card" key={task.id}>
+                      <div className="pm-staff-mobile-accept-copy">
+                        <strong>{product?.name || "Collection request"}</strong>
+                        <span>{customers[task.customer_id] || "Customer"} · Qty {task.cart_items?.quantity ?? 0}</span>
+                        <small>Request {task.id.slice(0, 8).toUpperCase()}</small>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void acceptTask(task.id)}
+                        disabled={acceptingId !== null}
+                        className="pm-staff-row-action"
+                        aria-label={`Accept request for ${product?.name || "product"}`}
+                      >
+                        {acceptingId === task.id ? "Accepting..." : "Accept"}
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
             <div className="pm-staff-table-scroll" tabIndex={0}>
               <table className="pm-staff-table">
                 <thead>
