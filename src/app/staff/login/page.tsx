@@ -122,6 +122,7 @@ export default function StaffLoginPage() {
 
   return (
     <AuthPageShell
+      staffMode
       audience="POCKETMART · STAFF ACCESS"
       pageTitle={
         <>
