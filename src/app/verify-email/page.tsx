@@ -143,7 +143,7 @@ export default function VerifyEmailPage() {
                     }`}
                   >
                     {code[index] || <span className="h-1.5 w-1.5 rounded-full bg-[#B6A58A]/70" />}
-                    {index === Math.min(code.length, 5) && code.length < 6 && (
+                    {(otpState === "error" || (index === Math.min(code.length, 5) && code.length < 6)) && (
                       <span aria-hidden="true" className={`${otpState === "error" ? "otp-error-mark" : "otp-active-glow"} pointer-events-none absolute inset-0 grid place-items-center rounded-xl`}>{otpState === "error" ? <span className="text-2xl font-bold">×</span> : null}</span>
                     )}
                   </span>
