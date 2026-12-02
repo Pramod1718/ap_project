@@ -148,7 +148,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const limit = await enforceUserRateLimit(supabase, "admin:mfa", 10, 300);
+  const limit = await enforceUserRateLimit(supabase, "admin:mfa");
   if (!limit.allowed) {
     return jsonResponse(
       { error: limit.unavailable ? "Security service temporarily unavailable." : "Too many authenticator attempts. Please wait before trying again." },
