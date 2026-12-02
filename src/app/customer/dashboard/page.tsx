@@ -98,6 +98,44 @@ function formatCurrency(value: number) {
   }).format(value);
 }
 
+function TrackerStatusIcon({ status }: { status: TaskStatus }) {
+  const common = {
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+  return (
+    <svg className="pm-customer-status-icon" viewBox="0 0 24 24" aria-hidden="true" {...common}>
+      {status === "pending" && (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 2" />
+        </>
+      )}
+      {status === "accepted" && (
+        <>
+          <path d="M4 8.5 12 4l8 4.5v8L12 21l-8-4.5v-8Z" />
+          <path d="m8.5 12.5 2.2 2.2 4.8-5" />
+        </>
+      )}
+      {status === "collected" && (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="m8 12.2 2.6 2.6L16.5 9" />
+        </>
+      )}
+      {status === "cancelled" && (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="m9 9 6 6m0-6-6 6" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 function BellIcon() {
   return (
     <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -1038,6 +1076,7 @@ export default function CustomerDashboard() {
                               <span
                                 className={`pm-customer-status is-${task.status}`}
                               >
+                                <TrackerStatusIcon status={task.status} />
                                 {statusLabel}
                               </span>
                               <span>
