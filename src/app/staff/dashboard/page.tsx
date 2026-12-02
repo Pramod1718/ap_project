@@ -529,6 +529,26 @@ export default function StaffDashboard() {
     };
   }, [addNotification, scheduleDashboardRefresh, staffId, supabase, syncTaskStatuses]);
 
+  // Keep staff requests visible even if a browser misses a Realtime event.
+  // Realtime remains the fast path; this lightweight refresh is the fallback.
+  useEffect(() => {
+    if (!staffId) return;
+
+    const refreshTasks = () => {
+      if (document.visibilityState !== "visible") return;
+      void loadDashboard(false);
+      void syncTaskStatuses();
+    };
+
+    const interval = window.setInterval(refreshTasks, 8000);
+    window.addEventListener("focus", refreshTasks);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshTasks);
+    };
+  }, [staffId, loadDashboard, syncTaskStatuses]);
+
   useEffect(() => () => {
     if (notificationDetailsTimerRef.current) {
       clearTimeout(notificationDetailsTimerRef.current);
