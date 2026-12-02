@@ -3,9 +3,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type RateLimitResult =
-  | { allowed: true }
-  | { allowed: false }
-  | { allowed: false; unavailable: true };
+  | { allowed: true; unavailable?: false }
+  | { allowed: false; unavailable: boolean };
 
 export async function enforceUserRateLimit(
   supabase: SupabaseClient,
