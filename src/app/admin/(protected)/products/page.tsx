@@ -1,5 +1,5 @@
-
 import { Suspense } from "react";
+import { connection } from "next/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { TableSkeleton } from "@/components/ui/skeleton";
@@ -25,6 +25,8 @@ type Product = {
 };
 
 async function ProductsContent() {
+  // Supabase session state is request-specific. Do not prerender this route.
+  await connection();
   const supabase = await createClient();
 
   const [
