@@ -3,16 +3,16 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "PocketMart | In-store shopping, made simple",
+  title: "In-store shopping, made simple",
   description:
-    "Scan products as you shop in-store, pay in one tap, and collect your order with PocketMart.",
+    "Scan products as you shop in-store, build your order, and collect it after the store team prepares it.",
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     siteName: "PocketMart",
     title: "PocketMart | In-store shopping, made simple",
     description:
-      "Scan products as you shop in-store, pay in one tap, and collect your order with PocketMart.",
+      "Scan products in-store, build your order, and collect it after the store team prepares it.",
     url: "/",
     images: [
       {
@@ -40,9 +40,9 @@ const steps = [
   },
   {
     number: "03",
-    title: "Collect at counter",
+    title: "Verify and collect",
     description:
-      "Pay securely and let the store team prepare your order for collection.",
+      "The store team prepares and verifies your order. Pay once at the counter, then collect it.",
   },
 ];
 
@@ -114,32 +114,32 @@ export default function Home() {
               Pocket<span className="text-[#FF6847]">Mart</span>
             </span>
             <span data-gsap-intro className="mt-2 block">
-              Skip the checkout line.
+              Your in-store shop, made simpler.
             </span>
           </h1>
           <p
             data-gsap-intro
             className="mt-6 max-w-[440px] text-[1rem] leading-7 text-[#59675B] sm:text-[1.05rem]"
           >
-            Scan barcodes as you shop and pay in one tap. Your store team will
-            prepare your order for collection.
+            Scan barcodes as you shop, build your order, and let the store team
+            prepare it for collection.
           </p>
           <div data-gsap-intro className="mt-8 flex flex-wrap items-center gap-3">
             <Link
               href="/signup"
               className="pm-home-primary inline-flex min-h-12 items-center justify-center rounded-full bg-[#FF6847] px-7 text-sm font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-[#ef593b] active:translate-y-0"
             >
-              Start Scanning
+              Start Shopping
             </Link>
             <a
               href="#how-it-works"
               className="inline-flex min-h-12 items-center justify-center rounded-full border border-[#B6A58A] px-6 text-sm font-medium text-[#355E3B] transition-colors hover:bg-white"
             >
-              Watch Demo
+              How it works
             </a>
           </div>
           <p className="mt-6 text-xs leading-5 text-[#6B756D]">
-            Built for your visit to the store. Not home delivery.
+            Shop in person. Pay once at the counter after your order is verified.
           </p>
         </div>
 
@@ -184,7 +184,7 @@ export default function Home() {
               id="about"
               className="max-w-[350px] text-sm leading-6 text-[#687368]"
             >
-              A calmer checkout, while you shop in person.
+              A more organised checkout, while you shop in person.
             </p>
           </div>
 

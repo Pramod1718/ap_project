@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdminAuthorization } from "@/lib/supabase/admin-auth";
+import { enforceUserRateLimit } from "@/lib/security/rate-limit";
 
 function isValidObject(body: unknown): body is Record<string, unknown> {
   return (
@@ -26,19 +27,23 @@ function optionalNumber(value: unknown): number | null {
   return Number.isFinite(number) ? number : NaN;
 }
 
-async function authorizeAdmin() {
-  const supabase = await createClient();
-  return requireAdminAuthorization(supabase);
-}
-
 export async function POST(request: Request) {
   try {
-    const authorization = await authorizeAdmin();
+    const supabase = await createClient();
+    const authorization = await requireAdminAuthorization(supabase);
 
     if (!authorization.authorized) {
       return NextResponse.json(
         { error: "Admin authorization required." },
         { status: authorization.status }
+      );
+    }
+
+    const limit = await enforceUserRateLimit(supabase, "admin:products");
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: limit.unavailable ? "Security service temporarily unavailable." : "Too many requests. Please wait before trying again." },
+        { status: limit.unavailable ? 503 : 429, headers: { "Retry-After": "60" } }
       );
     }
 
@@ -122,7 +127,7 @@ export async function POST(request: Request) {
         {
           error: duplicateBarcode
             ? "This barcode already exists."
-            : error.message,
+            : "Could not save the product. Please try again.",
         },
         { status: 400 }
       );
@@ -147,12 +152,21 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const authorization = await authorizeAdmin();
+    const supabase = await createClient();
+    const authorization = await requireAdminAuthorization(supabase);
 
     if (!authorization.authorized) {
       return NextResponse.json(
         { error: "Admin authorization required." },
         { status: authorization.status }
+      );
+    }
+
+    const limit = await enforceUserRateLimit(supabase, "admin:products");
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: limit.unavailable ? "Security service temporarily unavailable." : "Too many requests. Please wait before trying again." },
+        { status: limit.unavailable ? 503 : 429, headers: { "Retry-After": "60" } }
       );
     }
 
@@ -245,7 +259,7 @@ export async function PATCH(request: Request) {
         {
           error: duplicateBarcode
             ? "This barcode already exists."
-            : error.message,
+            : "Could not update the product. Please try again.",
         },
         { status: 400 }
       );

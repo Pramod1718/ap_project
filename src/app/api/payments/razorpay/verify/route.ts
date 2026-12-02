@@ -4,6 +4,7 @@ import Razorpay from "razorpay";
 import crypto from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { enforceUserRateLimit } from "@/lib/security/rate-limit";
 
 export async function POST(request: Request) {
   try {
@@ -19,6 +20,14 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Please log in to continue." },
         { status: 401 }
+      );
+    }
+
+    const limit = await enforceUserRateLimit(supabase, "payments:razorpay-verify");
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: limit.unavailable ? "Security service temporarily unavailable." : "Too many verification attempts. Please wait before trying again." },
+        { status: limit.unavailable ? 503 : 429, headers: { "Retry-After": "300" } }
       );
     }
 

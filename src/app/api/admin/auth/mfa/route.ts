@@ -2,6 +2,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdminAuthorization } from "@/lib/supabase/admin-auth";
+import { enforceUserRateLimit } from "@/lib/security/rate-limit";
 
 type MfaRequest =
   | { action: "factors" }
@@ -144,6 +145,14 @@ export async function POST(request: NextRequest) {
     return jsonResponse(
       { error: "Administrator access could not be verified." },
       403
+    );
+  }
+
+  const limit = await enforceUserRateLimit(supabase, "admin:mfa");
+  if (!limit.allowed) {
+    return jsonResponse(
+      { error: limit.unavailable ? "Security service temporarily unavailable." : "Too many authenticator attempts. Please wait before trying again." },
+      limit.unavailable ? 503 : 429
     );
   }
 

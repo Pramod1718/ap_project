@@ -15,7 +15,21 @@ export async function POST(request: Request) {
       );
     }
 
+    const contentLength = Number(request.headers.get("content-length") ?? "0");
+    if (Number.isFinite(contentLength) && contentLength > 1_000_000) {
+      return NextResponse.json(
+        { error: "Webhook payload is too large." },
+        { status: 413 }
+      );
+    }
+
     const rawBody = await request.text();
+    if (Buffer.byteLength(rawBody, "utf8") > 1_000_000) {
+      return NextResponse.json(
+        { error: "Webhook payload is too large." },
+        { status: 413 }
+      );
+    }
 
     const expectedSignature = crypto
       .createHmac("sha256", webhookSecret)

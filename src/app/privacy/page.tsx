@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "Learn how PocketMart uses account, shopping, payment and optional analytics information.",
+    "Learn how PocketMart uses account, shopping and optional analytics information.",
   alternates: { canonical: "/privacy" },
   openGraph: {
     type: "website",
@@ -25,9 +25,11 @@ export default function PrivacyPage() {
         </p>
         <h1>Privacy Policy</h1>
         <p className="mt-4">
-          Last updated: December 2026. This page explains the information
-          PocketMart uses to provide in-store shopping and collection. It is
-          informational and does not claim legal or regulatory compliance.
+          Last updated: December 2, 2026. This policy summarises the information
+          PocketMart uses to provide its in-store shopping and collection
+          service. The final policy should be reviewed against the store
+          operator&apos;s actual practices and applicable privacy requirements
+          before public launch.
         </p>
 
         <h2>Information used to provide the service</h2>
@@ -39,13 +41,15 @@ export default function PrivacyPage() {
           customer support and the in-store collection workflow.
         </p>
 
-        <h2>Payments</h2>
+        <h2>Payment at the store</h2>
         <p>
-          PocketMart uses Razorpay for online checkout and payment verification.
-          Payment details are handled through the payment provider&apos;s
-          checkout flow. PocketMart receives payment and order-status
-          information needed to confirm your purchase. Do not send payment
-          credentials through the contact form.
+          PocketMart&apos;s current checkout flow is designed for payment at
+          the store counter after the store team has prepared and verified the
+          order. PocketMart may record order totals and payment status to
+          complete the collection process. Do not enter or send card details,
+          UPI PINs, passwords or other payment credentials into PocketMart
+          forms or messages. Online payment processing is not currently
+          offered as part of this customer flow.
         </p>
 
         <h2>Essential storage and optional analytics</h2>
@@ -53,10 +57,9 @@ export default function PrivacyPage() {
           Essential browser storage supports sign-in and remembers your cookie
           preferences. Optional Google Analytics is not loaded unless an
           analytics measurement ID is configured and you choose to allow
-          analytics. If enabled, it may use analytics cookies and receives
-          page views plus non-sensitive event names for successful account
-          sign-in, account creation and opening a contact email draft. It does
-          not receive passwords, payment credentials or contact form contents.
+          analytics. If enabled, it may use analytics cookies and receive page
+          views and configured, non-sensitive event names. It is not intended
+          to receive passwords, payment credentials or contact form contents.
           You can reject analytics or change your choice using the Cookie
           preferences control on any page.
         </p>
@@ -64,25 +67,25 @@ export default function PrivacyPage() {
         <h2>Service providers and security</h2>
         <p>
           PocketMart relies on Supabase for authentication and database
-          services, and Razorpay for online payments. Information is shared with
-          these providers as needed to operate the service. Access controls and
-          security measures are used, but no internet service can promise
-          absolute security.
+          services. Information is shared with this provider as needed to
+          operate the service. Access controls and security measures are used,
+          but no internet service can promise absolute security.
         </p>
 
         <h2>Retention and your requests</h2>
         <p>
           Account and order information is retained as needed to operate the
-          service and meet applicable business requirements. Contact PocketMart
-          to ask about access, correction or deletion of your information; some
-          records may need to be retained for operational or legal reasons.
+          service and meet applicable business requirements. Contact
+          PocketMart to ask about access, correction or deletion of your
+          information; some records may need to be retained for operational or
+          legal reasons.
         </p>
 
         <h2>Contact</h2>
         <p>
-          PocketMart&apos;s business contact details have not yet been supplied.
-          Use the <Link href="/contact">contact page</Link> for current contact
-          options and setup status.
+          For contact options, visit the{" "}
+          <Link href="/contact">PocketMart contact page</Link>. Business
+          contact details shown there are supplied by the site owner.
         </p>
 
         <Link className="pm-public-primary mt-8" href="/">
