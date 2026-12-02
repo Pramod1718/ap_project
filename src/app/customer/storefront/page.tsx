@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { gsap } from "gsap";
 
 type Product = {
@@ -37,7 +37,7 @@ function ProductArt({ kind, color = "#b96545", small = false }: { kind: Product[
   if (kind === "strap") {
     return <div className={"pm-art pm-art-strap" + (small ? " is-small" : "")}><span /></div>;
   }
-  return <div className={"pm-art pm-art-speaker" + (small ? " is-small" : "")} style={{ "--speaker-color": color } as React.CSSProperties}><div className="pm-speaker-grille" /><div className="pm-speaker-mark">V</div><div className="pm-speaker-base" /></div>;
+  return <div className={"pm-art pm-art-speaker" + (small ? " is-small" : "")} style={{ "--speaker-color": color } as CSSProperties}><div className="pm-speaker-grille" /><div className="pm-speaker-mark">V</div><div className="pm-speaker-base" /></div>;
 }
 
 export default function StorefrontPage() {
