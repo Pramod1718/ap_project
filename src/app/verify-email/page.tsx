@@ -58,7 +58,7 @@ export default function VerifyEmailPage() {
         return;
       }
 
-      router.replace("/customer/dashboard");
+      setOtpState("success");
     } catch (verifyError) {
       console.error("PocketMart email OTP verification error:", verifyError);
       setError("We couldn't verify your email right now. Please try again.");
@@ -127,6 +127,20 @@ export default function VerifyEmailPage() {
               <p className="mt-1 break-all text-sm font-semibold text-[#173B2F]">{email || "Loading email address..."}</p>
             </div>
 
+            {otpState === "success" ? (
+              <div className="success-panel mt-7 rounded-2xl border border-[#B6A58A]/50 bg-[#F7F5EE] px-5 py-8 text-center">
+                <p className="text-lg font-semibold text-[#173B2F]">Email verified</p>
+                <p className="mt-2 text-sm text-[#687368]">Your PocketMart account is ready.</p>
+                <div className="success-glow mx-auto mt-7 grid h-24 w-24 place-items-center rounded-[28px] border-2 border-[#355E3B] bg-[#EAF1E8]">
+                  <svg viewBox="0 0 48 48" className="h-12 w-12" fill="none" aria-hidden="true">
+                    <path className="success-check" d="m11 25 8 8 18-19" stroke="#355E3B" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </div>
+                <button type="button" onClick={() => router.replace("/customer/dashboard")} className="mt-8 min-h-12 w-full rounded-full border-2 border-[#355E3B] bg-[#355E3B] px-5 py-3 text-sm font-bold text-[#F7F5EE] shadow-[0_0_0_4px_rgba(53,94,59,0.12)] transition hover:bg-[#173B2F]">
+                  Continue
+                </button>
+              </div>
+            ) : (
             <form onSubmit={handleVerify} className="mt-7">
               <label htmlFor="email-otp" className="mb-3 block text-sm font-semibold text-[#173B2F]">Your 6-digit verification code</label>
               <div
@@ -179,6 +193,7 @@ export default function VerifyEmailPage() {
                 {isVerifying ? "Verifying..." : "Verify email"}
               </button>
             </form>
+            )}
 
             <div className="mt-6 flex flex-wrap items-center justify-center gap-1 text-sm text-[#687368]">
               <span>Didn't receive a code?</span>
@@ -200,6 +215,20 @@ export default function VerifyEmailPage() {
         <p className="mt-6 text-center text-[10px] font-medium tracking-[0.08em] text-[#687368]">SECURE CUSTOMER ACCESS · POCKETMART</p>
       </div>
       <style jsx>{`
+        .success-glow {
+          box-shadow: 0 0 0 0 rgba(53, 94, 59, 0.18), 0 0 42px rgba(53, 94, 59, 0.28);
+          animation: success-halo 1.8s ease-in-out infinite;
+        }
+        .success-check {
+          stroke-dasharray: 44;
+          stroke-dashoffset: 44;
+          animation: draw-check 650ms 180ms ease-out forwards;
+        }
+        @keyframes draw-check { to { stroke-dashoffset: 0; } }
+        @keyframes success-halo {
+          0%, 100% { box-shadow: 0 0 0 0 rgba(53, 94, 59, 0.14), 0 0 24px rgba(53, 94, 59, 0.16); }
+          50% { box-shadow: 0 0 0 9px rgba(53, 94, 59, 0.08), 0 0 48px rgba(53, 94, 59, 0.3); }
+        }
         .otp-active-glow {
           border: 2px solid rgba(166, 138, 69, 0.9);
           background: linear-gradient(110deg, transparent 20%, rgba(215, 194, 139, 0.32) 48%, transparent 76%);
@@ -226,7 +255,8 @@ export default function VerifyEmailPage() {
           50% { box-shadow: 0 0 0 4px rgba(185, 74, 59, 0.2); }
         }
         @media (prefers-reduced-motion: reduce) {
-          .otp-active-glow, .otp-error-mark { animation: none; }
+          .otp-active-glow, .otp-error-mark, .success-glow, .success-check { animation: none; }
+          .success-check { stroke-dashoffset: 0; }
         }
       `}</style>
     </main>
