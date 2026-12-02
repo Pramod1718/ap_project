@@ -273,11 +273,11 @@ export default function CustomerAuthPanel() {
     try {
       const supabase = createClient();
 
+      const cleanEmail = email.trim().toLowerCase();
       const { error } = await supabase.auth.signUp({
-        email: email.trim(),
+        email: cleanEmail,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
           data: {
             full_name: fullName.trim(),
             phone: mobile.trim(),
@@ -293,10 +293,7 @@ export default function CustomerAuthPanel() {
       }
 
       trackPocketMartEvent("account_signup");
-      setSignupSuccess(
-        "Your account has been created! Please check your email and click the confirmation link to activate your account.",
-      );
-
+      router.push(`/verify-email?email=${encodeURIComponent(cleanEmail)}`);
       setPassword("");
       setConfirmPassword("");
       setShowSignupPassword(false);
