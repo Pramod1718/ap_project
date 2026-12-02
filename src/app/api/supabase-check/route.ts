@@ -16,7 +16,7 @@ export async function GET() {
     );
   }
 
-  const limit = await enforceUserRateLimit(supabase, "system:supabase-check", 20, 60);
+  const limit = await enforceUserRateLimit(supabase, "system:supabase-check");
   if (!limit.allowed) {
     return NextResponse.json(
       { connected: false, message: limit.unavailable ? "Security service temporarily unavailable." : "Too many requests." },
