@@ -2028,3 +2028,118 @@ html.gsap-motion-ready [data-gsap-dashboard] {
     display: none;
   }
 }
+
+
+/* PocketMart live barcode scanner frame */
+.pm-scanner-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  isolation: isolate;
+  background: #102b22;
+}
+.pm-scanner-stage #pocketmart-reader {
+  position: relative;
+  z-index: 0;
+  min-height: 220px;
+  border: 0;
+  border-radius: 1rem;
+  background: #102b22;
+}
+.pm-scanner-stage #pocketmart-reader video {
+  width: 100% !important;
+  min-height: 220px;
+  object-fit: cover;
+}
+.pm-scanner-stage #pocketmart-reader__scan_region {
+  min-height: 220px;
+}
+.pm-scanner-overlay {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.8rem;
+  padding: 1rem;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(9, 30, 22, 0.12), rgba(9, 30, 22, 0.22));
+}
+.pm-scanner-overlay.is-idle {
+  background: radial-gradient(ellipse at center, rgba(23, 59, 47, 0.42), rgba(9, 30, 22, 0.78));
+}
+.pm-scanner-frame {
+  position: relative;
+  width: min(78%, 330px);
+  height: 112px;
+  border: 1px solid rgba(247, 245, 238, 0.24);
+  border-radius: 12px;
+  box-shadow: 0 0 0 999px rgba(8, 26, 19, 0.13), 0 0 28px rgba(166, 138, 69, 0.12);
+}
+.pm-scanner-corner {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-color: #d8c99f;
+  border-style: solid;
+}
+.pm-scanner-corner-tl { top: -2px; left: -2px; border-width: 3px 0 0 3px; border-radius: 9px 0 0; }
+.pm-scanner-corner-tr { top: -2px; right: -2px; border-width: 3px 3px 0 0; border-radius: 0 9px 0 0; }
+.pm-scanner-corner-bl { bottom: -2px; left: -2px; border-width: 0 0 3px 3px; border-radius: 0 0 0 9px; }
+.pm-scanner-corner-br { right: -2px; bottom: -2px; border-width: 0 3px 3px 0; border-radius: 0 0 9px; }
+.pm-scanner-beam {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  left: 10px;
+  height: 2px;
+  border-radius: 99px;
+  background: #e2c77e;
+  box-shadow: 0 0 9px 2px rgba(226, 199, 126, 0.55);
+  opacity: 0;
+}
+.pm-scanner-overlay.is-scanning .pm-scanner-beam {
+  opacity: 1;
+  animation: pm-scanner-sweep 1.8s ease-in-out infinite alternate;
+}
+.pm-scanner-overlay.is-idle .pm-scanner-frame {
+  animation: pm-scanner-frame-pulse 2.4s ease-in-out infinite;
+}
+.pm-scanner-focus-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #f7f5ee;
+  box-shadow: 0 0 0 5px rgba(247, 245, 238, 0.12);
+  transform: translate(-50%, -50%);
+}
+.pm-scanner-hint {
+  margin: 0;
+  color: #f7f5ee;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  text-align: center;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
+}
+@keyframes pm-scanner-sweep {
+  from { transform: translateY(0); }
+  to { transform: translateY(94px); }
+}
+@keyframes pm-scanner-frame-pulse {
+  0%, 100% { transform: scale(0.98); opacity: 0.82; }
+  50% { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pm-scanner-overlay.is-idle .pm-scanner-frame,
+  .pm-scanner-overlay.is-scanning .pm-scanner-beam {
+    animation: none !important;
+  }
+  .pm-scanner-overlay.is-scanning .pm-scanner-beam {
+    top: 50%;
+  }
+}
