@@ -1,3 +1,4 @@
+
 import { Suspense } from "react";
 import { connection } from "next/server";
 import Link from "next/link";
@@ -25,13 +26,13 @@ type Product = {
 };
 
 async function ProductsContent() {
-  // Supabase session state is request-specific. Do not prerender this route.
   await connection();
   const supabase = await createClient();
 
   const [
     { data: products, error: productsError },
     { data: inventory, error: inventoryError },
+    { data: departments, error: departmentsError },
   ] = await Promise.all([
     supabase
       .from("products")
@@ -43,9 +44,10 @@ async function ProductsContent() {
     supabase
       .from("inventory")
       .select("product_id, stock_quantity"),
+    supabase.from("departments").select("id, name").order("name"),
   ]);
 
-  const error = productsError || inventoryError;
+  const error = productsError || inventoryError || departmentsError;
 
   const stockMap = new Map(
     (inventory ?? []).map((item) => [
@@ -89,7 +91,7 @@ async function ProductsContent() {
         </header>
 
         <div className="mb-8">
-          <AddProductForm />
+          <AddProductForm departments={departments ?? []} />
         </div>
 
         {error ? (
