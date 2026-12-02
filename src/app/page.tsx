@@ -245,6 +245,9 @@ export default function Home() {
           </p>
           <p>Scan. Select. Collect. © 2026 PocketMart.</p>
           <div className="flex items-center gap-5">
+            <Link href="/terms" className="hover:text-[#173B2F]">
+              Terms
+            </Link>
             <Link href="/privacy" className="hover:text-[#173B2F]">
               Privacy
             </Link>
