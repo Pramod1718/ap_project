@@ -9,6 +9,7 @@ type AuthPageShellProps = {
   footerText: string;
   signupMode?: boolean;
   customerMode?: boolean;
+  staffMode?: boolean;
   modeSwitch?: {
     label: string;
     disabled: boolean;
@@ -60,12 +61,13 @@ export default function AuthPageShell({
   footerText,
   signupMode = false,
   customerMode = false,
+  staffMode = false,
   modeSwitch,
   children,
 }: AuthPageShellProps) {
   return (
     <main
-      className={`pm-auth-page ${customerMode ? "pm-auth-customerShell" : ""}`}
+      className={`pm-auth-page ${customerMode ? "pm-auth-customerShell" : ""} ${staffMode ? "pm-auth-staffShell" : ""}`}
     >
       <header className="pm-auth-topbar">
         <Link href="/" aria-label="PocketMart home" className="pm-auth-brand">
@@ -98,6 +100,7 @@ export default function AuthPageShell({
             "pm-auth-authCard",
             signupMode ? "pm-auth-authCardSignup" : "",
             customerMode ? "pm-auth-customerCard" : "",
+            staffMode ? "pm-auth-staffCard" : "",
           ]
             .filter(Boolean)
             .join(" ")}
