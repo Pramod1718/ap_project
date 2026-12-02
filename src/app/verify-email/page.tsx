@@ -15,6 +15,7 @@ export default function VerifyEmailPage() {
   const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [resendWait, setResendWait] = useState(0);
+  const [otpState, setOtpState] = useState("idle");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -52,6 +53,7 @@ export default function VerifyEmailPage() {
       });
 
       if (verifyError || !data.session) {
+        setOtpState("error");
         setError(verifyError?.message || "That code could not be verified. Check it and try again.");
         return;
       }
@@ -142,7 +144,7 @@ export default function VerifyEmailPage() {
                   >
                     {code[index] || <span className="h-1.5 w-1.5 rounded-full bg-[#B6A58A]/70" />}
                     {index === Math.min(code.length, 5) && code.length < 6 && (
-                      <span aria-hidden="true" className="otp-active-glow pointer-events-none absolute inset-0 rounded-xl" />
+                      <span aria-hidden="true" className={`${otpState === "error" ? "otp-error-mark" : "otp-active-glow"} pointer-events-none absolute inset-0 grid place-items-center rounded-xl`}>{otpState === "error" ? <span className="text-2xl font-bold">×</span> : null}</span>
                     )}
                   </span>
                 ))}
@@ -158,6 +160,7 @@ export default function VerifyEmailPage() {
                   onChange={(event) => {
                     setCode(event.target.value.replace(/\D/g, "").slice(0, 6));
                     setError("");
+                    setOtpState("idle");
                   }}
                   className="absolute inset-0 h-full w-full cursor-text opacity-0"
                   disabled={isVerifying}
@@ -211,8 +214,19 @@ export default function VerifyEmailPage() {
           0%, 100% { box-shadow: 0 0 0 0 rgba(166, 138, 69, 0.08); }
           50% { box-shadow: 0 0 0 4px rgba(166, 138, 69, 0.16); }
         }
+        .otp-error-mark {
+          border: 2px solid #B94A3B;
+          color: #B94A3B;
+          background: linear-gradient(110deg, #FFF0ED 20%, #E9A69C 48%, #FFF0ED 76%);
+          background-size: 220% 100%;
+          animation: otp-sweep 1.8s ease-in-out infinite, otp-error-pulse 1.1s ease-in-out infinite;
+        }
+        @keyframes otp-error-pulse {
+          0%, 100% { box-shadow: 0 0 0 0 rgba(185, 74, 59, 0.08); }
+          50% { box-shadow: 0 0 0 4px rgba(185, 74, 59, 0.2); }
+        }
         @media (prefers-reduced-motion: reduce) {
-          .otp-active-glow { animation: none; }
+          .otp-active-glow, .otp-error-mark { animation: none; }
         }
       `}</style>
     </main>
