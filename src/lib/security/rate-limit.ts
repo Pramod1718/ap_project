@@ -8,24 +8,22 @@ type RateLimitResult =
 
 export async function enforceUserRateLimit(
   supabase: SupabaseClient,
-  action: string,
-  maxRequests: number,
-  windowSeconds: number
+  action: string
 ): Promise<RateLimitResult> {
   try {
-    const { data, error } = await supabase
-      .rpc("consume_api_rate_limit", {
-        p_action: action,
-        p_max_requests: maxRequests,
-        p_window_seconds: windowSeconds,
-      });
+    const { data, error } = await supabase.rpc(
+      "consume_api_rate_limit",
+      { p_action: action }
+    );
 
     if (error || typeof data !== "boolean") {
       console.error("Rate limiter unavailable:", error?.message ?? "Invalid response");
       return { allowed: false, unavailable: true };
     }
 
-    return data ? { allowed: true } : { allowed: false, unavailable: false };
+    return data
+      ? { allowed: true }
+      : { allowed: false, unavailable: false };
   } catch (error) {
     console.error("Rate limiter error:", error);
     return { allowed: false, unavailable: true };
