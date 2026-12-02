@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import AuthPageShell, {
   AuthPanelBrand,
+  AuthSuccessOverlay,
 } from "@/components/auth/auth-page-shell";
 
 function EyeIcon({ hidden }: { hidden: boolean }) {
@@ -249,22 +250,7 @@ export default function StaffLoginPage() {
             Staff accounts are provided by the PocketMart administrator.
           </p>
         </div>
-        <div
-          className={`pm-staff-login-success ${isSuccess ? "is-visible" : ""}`}
-          role="status"
-          aria-live="polite"
-          aria-hidden={!isSuccess}
-        >
-          <span className="pm-staff-success-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="m5 12.5 4.2 4.2L19 7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </span>
-          <p className="pm-staff-success-kicker">ACCESS VERIFIED</p>
-          <h3>Welcome to PocketMart</h3>
-          <p>Preparing your staff workspace</p>
-          <span className="pm-staff-success-progress" aria-hidden="true"><span /></span>
-        </div>
+        <AuthSuccessOverlay visible={isSuccess} kicker="ACCESS VERIFIED" title="Welcome to PocketMart" description="Preparing your staff workspace" />
       </section>
     </AuthPageShell>
   );
