@@ -345,8 +345,11 @@ export default function AdminLoginPage() {
       setSecret("");
       setCode("");
 
-      router.replace("/admin/dashboard");
-      router.refresh();
+      setIsSuccess(true);
+      window.setTimeout(() => {
+        router.replace("/admin/dashboard");
+        router.refresh();
+      }, 1050);
     } catch (error) {
       setErrorMessage(
         error instanceof Error
