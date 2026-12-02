@@ -2116,3 +2116,21 @@
     padding-left: 17px;
   }
 }
+
+
+/* Shared success transition for customer login, signup, staff and admin. */
+.pm-auth-success-overlay {
+  position: absolute;
+  z-index: 8;
+  inset: 12px;
+}
+.pm-auth-adminShell .pm-auth-authCard,
+.pm-auth-customerShell .pm-auth-authCard {
+  isolation: isolate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pm-auth-success-overlay .pm-staff-success-mark,
+  .pm-auth-success-overlay .pm-staff-success-progress span {
+    animation: none !important;
+  }
+}
