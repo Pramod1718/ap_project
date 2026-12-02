@@ -652,7 +652,7 @@ export default function CustomerAuthPanel() {
                       }
                       className={"pm-auth-checkbox"}
                     />
-                    <span>I agree to the <Link href="/terms" className="font-semibold text-[#355E3B] underline decoration-[#A68A45] underline-offset-2">Terms and Conditions</Link>.</span>
+                    <span>I agree to the <Link href="/terms" className="font-semibold text-white underline decoration-[#D8C99F] underline-offset-2 hover:text-[#E4D3A6]">Terms and Conditions</Link>.</span>
                   </label>
                   <label className={"pm-auth-termsLabel"}>
                     <input
@@ -663,7 +663,7 @@ export default function CustomerAuthPanel() {
                       }
                       className={"pm-auth-checkbox"}
                     />
-                    <span>I agree to the <Link href="/privacy" className="font-semibold text-[#355E3B] underline decoration-[#A68A45] underline-offset-2">Privacy Policy</Link>.</span>
+                    <span>I agree to the <Link href="/privacy" className="font-semibold text-white underline decoration-[#D8C99F] underline-offset-2 hover:text-[#E4D3A6]">Privacy Policy</Link>.</span>
                   </label>
                 </div>
 
