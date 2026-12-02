@@ -127,7 +127,7 @@ export async function POST(request: Request) {
         {
           error: duplicateBarcode
             ? "This barcode already exists."
-            : error.message,
+            : "Could not save the product. Please try again.",
         },
         { status: 400 }
       );
