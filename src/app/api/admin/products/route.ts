@@ -39,7 +39,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const limit = await enforceUserRateLimit(supabase, "admin:products", 10, 60);
+    const limit = await enforceUserRateLimit(supabase, "admin:products");
     if (!limit.allowed) {
       return NextResponse.json(
         { error: limit.unavailable ? "Security service temporarily unavailable." : "Too many requests. Please wait before trying again." },
@@ -162,7 +162,7 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const limit = await enforceUserRateLimit(supabase, "admin:products", 10, 60);
+    const limit = await enforceUserRateLimit(supabase, "admin:products");
     if (!limit.allowed) {
       return NextResponse.json(
         { error: limit.unavailable ? "Security service temporarily unavailable." : "Too many requests. Please wait before trying again." },
