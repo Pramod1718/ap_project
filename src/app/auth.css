@@ -1875,3 +1875,80 @@
     transform: scaleX(1);
   }
 }
+
+
+/* Consistent entrance motion shared by customer, staff, admin and recovery auth pages. */
+@keyframes pm-auth-soft-rise {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    filter: blur(0);
+  }
+}
+.pm-auth-topbar {
+  animation: pm-auth-soft-rise 560ms cubic-bezier(.2,.75,.25,1) both;
+}
+.pm-auth-stage > .pm-auth-intro {
+  animation: pm-auth-soft-rise 620ms cubic-bezier(.2,.75,.25,1) 70ms both;
+}
+.pm-auth-authCard .pm-auth-welcomeContent > * {
+  animation: pm-auth-soft-rise 560ms cubic-bezier(.2,.75,.25,1) both;
+}
+.pm-auth-authCard .pm-auth-welcomeBrand { animation-delay: 180ms; }
+.pm-auth-authCard .pm-auth-welcomeKicker { animation-delay: 250ms; }
+.pm-auth-authCard .pm-auth-welcomeTitle { animation-delay: 320ms; }
+.pm-auth-authCard .pm-auth-welcomeText { animation-delay: 390ms; }
+.pm-auth-authCard .pm-auth-formContents > * {
+  animation: pm-auth-soft-rise 520ms cubic-bezier(.2,.75,.25,1) both;
+}
+.pm-auth-authCard .pm-auth-formContents > :nth-child(1) { animation-delay: 210ms; }
+.pm-auth-authCard .pm-auth-formContents > :nth-child(2) { animation-delay: 270ms; }
+.pm-auth-authCard .pm-auth-formContents > :nth-child(3) { animation-delay: 330ms; }
+.pm-auth-authCard .pm-auth-formContents > :nth-child(4) { animation-delay: 390ms; }
+.pm-auth-authCard .pm-auth-formContents > :nth-child(5) { animation-delay: 450ms; }
+.pm-auth-authCard .pm-auth-formContents form > * {
+  animation: pm-auth-soft-rise 480ms cubic-bezier(.2,.75,.25,1) both;
+}
+.pm-auth-authCard .pm-auth-formContents form > :nth-child(1) { animation-delay: 410ms; }
+.pm-auth-authCard .pm-auth-formContents form > :nth-child(2) { animation-delay: 470ms; }
+.pm-auth-authCard .pm-auth-formContents form > :nth-child(3) { animation-delay: 530ms; }
+.pm-auth-authCard .pm-auth-formContents form > :nth-child(4) { animation-delay: 590ms; }
+.pm-auth-stage > .pm-auth-footer {
+  animation: pm-auth-soft-rise 520ms cubic-bezier(.2,.75,.25,1) 460ms both;
+}
+.pm-auth-primaryButton,
+.pm-auth-secondaryButton {
+  transition:
+    transform 220ms cubic-bezier(.2,.8,.2,1),
+    box-shadow 220ms ease,
+    filter 220ms ease;
+}
+.pm-auth-primaryButton:hover:not(:disabled),
+.pm-auth-secondaryButton:hover {
+  transform: translateY(-2px);
+}
+.pm-auth-primaryButton:active:not(:disabled),
+.pm-auth-secondaryButton:active {
+  transform: translateY(0) scale(.985);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pm-auth-topbar,
+  .pm-auth-stage > .pm-auth-intro,
+  .pm-auth-authCard .pm-auth-welcomeContent > *,
+  .pm-auth-authCard .pm-auth-formContents > *,
+  .pm-auth-authCard .pm-auth-formContents form > *,
+  .pm-auth-stage > .pm-auth-footer {
+    animation: none !important;
+    filter: none !important;
+    translate: none !important;
+  }
+  .pm-auth-primaryButton,
+  .pm-auth-secondaryButton {
+    transition: none !important;
+  }
+}
