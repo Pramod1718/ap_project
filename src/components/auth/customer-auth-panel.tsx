@@ -11,7 +11,7 @@ import AuthPageShell, {
 
 type AuthMode = "login" | "signup";
 
-const AUTH_PAGE_TURN_MS = 900;
+const AUTH_PAGE_TURN_MS = 760;
 
 function EyeIcon({ hidden }: { hidden: boolean }) {
   return (
