@@ -57,6 +57,12 @@ async function ProductsContent() {
     stock_quantity: stockMap.get(product.id) ?? 0,
   }));
 
+  const brands = [...new Set(
+    productList
+      .map((product) => product.brand?.trim())
+      .filter((brand): brand is string => Boolean(brand))
+  )].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+
   return (
     <main className="min-h-screen bg-[#F7F5EE] px-4 py-6 text-[#26372D] sm:px-7 lg:px-10">
       <div className="mx-auto max-w-[1500px]">
@@ -87,7 +93,7 @@ async function ProductsContent() {
         </header>
 
         <div className="mb-8">
-          <AddProductForm />
+          <AddProductForm brands={brands} />
         </div>
 
         {error ? (
