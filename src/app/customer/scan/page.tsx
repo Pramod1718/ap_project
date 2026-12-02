@@ -570,6 +570,20 @@ export default function ScanPage() {
         );
       }
 
+      // Confirm the database created a task visible to its requesting customer.
+      const { data: createdTask, error: verifyTaskError } = await supabase
+        .from("staff_tasks")
+        .select("id, status")
+        .eq("id", data)
+        .maybeSingle();
+
+      if (verifyTaskError || !createdTask) {
+        console.error("Collection task verification failed:", verifyTaskError);
+        throw new Error(
+          "We could not confirm that your request reached the collection queue. Please refresh and try again."
+        );
+      }
+
       await loadCart();
 
       setMessage(
