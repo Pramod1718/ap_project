@@ -115,7 +115,7 @@ export async function POST(request: Request) {
       console.error("Product creation error:", error.message);
 
       const duplicateBarcode =
-        error.message.toLowerCase().includes("duplicate key") ||
+        error.code === "23505" ||
         error.message.toLowerCase().includes("products_barcode_key");
 
       return NextResponse.json(
@@ -138,9 +138,17 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("Add product API error:", error);
 
+    const message = error instanceof Error ? error.message : "";
+    const missingCredentials =
+      message.includes("Supabase server credentials are not configured.");
+
     return NextResponse.json(
-      { error: "An unexpected error occurred." },
-      { status: 500 }
+      {
+        error: missingCredentials
+          ? "Product service is not configured. Check the Supabase server credentials in the Netlify environment settings."
+          : "The product could not be saved because the server encountered an error. Check the Netlify function logs for the detailed cause.",
+      },
+      { status: missingCredentials ? 503 : 500 }
     );
   }
 }
@@ -261,9 +269,17 @@ export async function PATCH(request: Request) {
   } catch (error) {
     console.error("Update product API error:", error);
 
+    const message = error instanceof Error ? error.message : "";
+    const missingCredentials =
+      message.includes("Supabase server credentials are not configured.");
+
     return NextResponse.json(
-      { error: "An unexpected error occurred." },
-      { status: 500 }
+      {
+        error: missingCredentials
+          ? "Product service is not configured. Check the Supabase server credentials in the Netlify environment settings."
+          : "The product could not be updated because the server encountered an error. Check the Netlify function logs for the detailed cause.",
+      },
+      { status: missingCredentials ? 503 : 500 }
     );
   }
 }
