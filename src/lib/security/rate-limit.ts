@@ -25,7 +25,7 @@ export async function enforceUserRateLimit(
       return { allowed: false, unavailable: true };
     }
 
-    return data ? { allowed: true } : { allowed: false };
+    return data ? { allowed: true } : { allowed: false, unavailable: false };
   } catch (error) {
     console.error("Rate limiter error:", error);
     return { allowed: false, unavailable: true };
