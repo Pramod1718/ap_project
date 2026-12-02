@@ -114,7 +114,7 @@ export default function StorefrontPage() {
 
         <div className="pm-store-content">
           <div className="pm-store-eyebrow">SOUND, SIMPLIFIED</div>
-          <div className="pm-store-hero-art"><ProductArt color={selectedHex} /></div>
+          <div className="pm-store-hero-art"><ProductArt kind="speaker" color={selectedHex} /></div>
           <div className="pm-store-product-heading">
             <div><p className="pm-store-kicker">THE EVERYDAY SPEAKER</p><h1>VEYND Capsule</h1></div>
             <strong>{money(speaker.price)}</strong>
