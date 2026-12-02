@@ -132,6 +132,26 @@ export default function StaffDashboard() {
       }
     }
 
+    if (profile.role === "staff") {
+      const { data: departmentRows, error: departmentError } = await supabase
+        .from("staff_departments")
+        .select("department_id")
+        .eq("staff_id", user.id);
+
+      if (departmentError) {
+        setError("Your staff department access could not be verified. Please contact the administrator.");
+        if (showLoading) setLoading(false);
+        return;
+      }
+
+      if (!departmentRows || departmentRows.length === 0) {
+        setError("No collection department is assigned to this staff account. Requests will appear after the administrator assigns your department.");
+        setTasks([]);
+        if (showLoading) setLoading(false);
+        return;
+      }
+    }
+
     setStaffName(profile.full_name || "Staff");
     setStaffRole(profile.role === "admin" ? "admin" : "staff");
 
