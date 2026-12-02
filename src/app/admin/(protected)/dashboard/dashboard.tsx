@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import type { ReactNode } from "react";
 
 export type OrderItem = {
@@ -499,6 +501,22 @@ function WelcomeBar({
 }: {
   data: DashboardData;
 }) {
+  const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function handleLogout() {
+    if (signingOut) return;
+    setSigningOut(true);
+    const { error } = await createClient().auth.signOut();
+    if (error) {
+      window.alert("Could not sign out. Please try again.");
+      setSigningOut(false);
+      return;
+    }
+    router.replace("/admin/login");
+    router.refresh();
+  }
+
   return (
     <header className="pm-welcome-bar relative z-10 flex min-h-[68px] flex-wrap items-center justify-between gap-x-2 gap-y-2 rounded-[20px] px-3 py-2.5 sm:min-h-[76px] sm:gap-4 sm:rounded-[22px] sm:px-6 sm:py-3">
       <Link
@@ -556,6 +574,15 @@ function WelcomeBar({
             </span>
           </span>
         </div>
+        <button
+          type="button"
+          onClick={() => void handleLogout()}
+          disabled={signingOut}
+          className="inline-flex min-h-9 items-center justify-center gap-2 rounded-full border border-[#E8DAB6]/60 px-3 text-[11px] font-semibold text-[#F7F5EE] transition hover:bg-white/10 disabled:opacity-60 sm:px-4"
+        >
+          <Icon name="logout" size={15} />
+          <span>{signingOut ? "Signing out..." : "Log out"}</span>
+        </button>
       </div>
     </header>
   );
