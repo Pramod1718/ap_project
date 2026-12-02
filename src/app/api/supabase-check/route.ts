@@ -38,8 +38,9 @@ export async function GET() {
   }
 
   try {
+    const normalizedUrl = url.endsWith("/") ? url.slice(0, -1) : url;
     const response = await fetch(
-      `${url.replace(/\\/$/, "")}/auth/v1/settings`,
+      `${normalizedUrl}/auth/v1/settings`,
       {
         headers: { apikey: key },
         cache: "no-store",
