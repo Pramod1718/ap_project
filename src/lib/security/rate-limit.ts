@@ -15,7 +15,6 @@ export async function enforceUserRateLimit(
 ): Promise<RateLimitResult> {
   try {
     const { data, error } = await supabase
-      .schema("private")
       .rpc("consume_api_rate_limit", {
         p_action: action,
         p_max_requests: maxRequests,
