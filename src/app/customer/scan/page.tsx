@@ -570,6 +570,20 @@ export default function ScanPage() {
         );
       }
 
+      // Confirm the database created a task visible to its requesting customer.
+      const { data: createdTask, error: verifyTaskError } = await supabase
+        .from("staff_tasks")
+        .select("id, status")
+        .eq("id", data)
+        .maybeSingle();
+
+      if (verifyTaskError || !createdTask) {
+        console.error("Collection task verification failed:", verifyTaskError);
+        throw new Error(
+          "We could not confirm that your request reached the collection queue. Please refresh and try again."
+        );
+      }
+
       await loadCart();
 
       setMessage(
@@ -642,10 +656,25 @@ export default function ScanPage() {
             </p>
           </div>
 
-          <div
-            id="pocketmart-reader"
-            className="min-h-[180px] w-full overflow-hidden rounded-2xl border border-[#B6A58A]/50 bg-[#F7F5EE]"
-          />
+          <div className="pm-scanner-stage">
+            <div
+              id="pocketmart-reader"
+              className="min-h-[220px] w-full overflow-hidden rounded-2xl border border-[#B6A58A]/50 bg-[#F7F5EE]"
+            />
+            {!product && (
+              <div className={`pm-scanner-overlay ${scanning ? "is-scanning" : "is-idle"}`} aria-hidden="true">
+                <div className="pm-scanner-frame">
+                  <span className="pm-scanner-corner pm-scanner-corner-tl" />
+                  <span className="pm-scanner-corner pm-scanner-corner-tr" />
+                  <span className="pm-scanner-corner pm-scanner-corner-bl" />
+                  <span className="pm-scanner-corner pm-scanner-corner-br" />
+                  <span className="pm-scanner-beam" />
+                  <span className="pm-scanner-focus-dot" />
+                </div>
+                <p className="pm-scanner-hint">{scanning ? "Align the barcode inside the frame" : "Camera preview will appear here"}</p>
+              </div>
+            )}
+          </div>
 
           {!scanning && !product && (
             <button

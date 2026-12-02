@@ -9,7 +9,6 @@ type AuthPageShellProps = {
   footerText: string;
   signupMode?: boolean;
   customerMode?: boolean;
-  peelingTo?: "login" | "signup" | null;
   modeSwitch?: {
     label: string;
     disabled: boolean;
@@ -61,7 +60,6 @@ export default function AuthPageShell({
   footerText,
   signupMode = false,
   customerMode = false,
-  peelingTo = null,
   modeSwitch,
   children,
 }: AuthPageShellProps) {
@@ -100,15 +98,11 @@ export default function AuthPageShell({
             "pm-auth-authCard",
             signupMode ? "pm-auth-authCardSignup" : "",
             customerMode ? "pm-auth-customerCard" : "",
-            peelingTo ? "pm-auth-cardPeeling" : "",
-            peelingTo === "signup" ? "pm-auth-cardPeelingToSignup" : "",
-            peelingTo === "login" ? "pm-auth-cardPeelingToLogin" : "",
           ]
             .filter(Boolean)
             .join(" ")}
         >
           <div className="pm-auth-blade" aria-hidden="true" />
-          <div className="pm-auth-curtain-shape2" aria-hidden="true" />
           <div
             className={`pm-auth-welcomeContent ${signupMode ? "pm-auth-welcomeSignup" : "pm-auth-welcomeLogin"}`}
           >
@@ -128,21 +122,7 @@ export default function AuthPageShell({
 
           {modeSwitch && (
             <>
-              <div className="pm-auth-pagePeel" aria-hidden="true" />
-              <button
-                type="button"
-                className={`pm-auth-cornerSwitch ${
-                  signupMode
-                    ? "pm-auth-cornerSwitchTopLeft"
-                    : "pm-auth-cornerSwitchBottomRight"
-                }`}
-                aria-label={`Switch to ${modeSwitch.label}`}
-                onClick={modeSwitch.onClick}
-                disabled={modeSwitch.disabled}
-              >
-                <span className="pm-auth-cornerFold" aria-hidden="true" />
-                <span className="pm-auth-cornerLabel">{modeSwitch.label}</span>
-              </button>
+
             </>
           )}
 

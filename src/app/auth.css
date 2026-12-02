@@ -170,10 +170,6 @@
     clip-path 460ms cubic-bezier(0.22, 0.8, 0.24, 1);
 }
 
-.pm-auth-authCardSignup .pm-auth-blade {
-  transform: translate3d(-92.3%, 0, 0);
-  clip-path: polygon(0 0, 100% 0, 76% 100%, 0 100%);
-}
 
 .pm-auth-welcomeContent {
   display: flex;
@@ -865,12 +861,13 @@
     border-radius: 22px 22px 0 0;
   }
 
-  .pm-auth-authCardSignup .pm-auth-blade {
-    transform: translate3d(12px, 0, 0);
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 83%);
-  }
 
   .pm-auth-welcomeContent {
+    position: relative;
+    z-index: 2;
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
     justify-content: center;
     padding: 17px 22px 24px;
   }
@@ -1548,5 +1545,165 @@
   .pm-auth-pagePeel::before {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+
+/* Entrance motion for the customer login and signup experience. */
+@keyframes pm-auth-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.pm-auth-intro {
+  animation: pm-auth-enter 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.pm-auth-authCard {
+  animation: pm-auth-enter 760ms cubic-bezier(0.2, 0.8, 0.2, 1) 90ms both;
+}
+
+.pm-auth-footer {
+  animation: pm-auth-enter 520ms ease 240ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-auth-intro,
+  .pm-auth-authCard,
+  .pm-auth-footer {
+    animation: none !important;
+  }
+}
+
+
+/* Keep customer login and registration fields in a predictable vertical flow. */
+.pm-auth-customerCard .pm-auth-formPanel {
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+
+.pm-auth-customerCard .pm-auth-formTitle {
+  line-height: 1.16;
+}
+
+.pm-auth-customerCard .pm-auth-formDescription {
+  line-height: 1.5;
+}
+
+.pm-auth-customerCard .pm-auth-form {
+  gap: 12px;
+}
+
+.pm-auth-customerCard .pm-auth-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pm-auth-customerCard .pm-auth-label {
+  margin-bottom: 0;
+  line-height: 1.35;
+}
+
+.pm-auth-customerCard .pm-auth-input {
+  box-sizing: border-box;
+  width: 100%;
+  line-height: 1.35;
+}
+
+.pm-auth-customerCard .pm-auth-passwordWrap {
+  width: 100%;
+}
+
+.pm-auth-customerCard .pm-auth-passwordToggle {
+  z-index: 2;
+  min-width: 36px;
+  min-height: 36px!important;
+  transform: translateY(-50%);
+}
+
+.pm-auth-customerCard .pm-auth-terms {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.pm-auth-customerCard .pm-auth-termsLabel {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.45;
+}
+
+.pm-auth-customerCard .pm-auth-termsLabel span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pm-auth-customerCard .pm-auth-primaryButton {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.pm-auth-customerCard .pm-auth-switchText {
+  margin-top: 14px;
+  padding-bottom: 10px;
+  line-height: 1.5;
+}
+
+.pm-auth-customerCard .pm-auth-passwordHint {
+  margin-top: 2px;
+  line-height: 1.45;
+}
+
+@media (max-width: 700px) {
+  .pm-auth-customerCard {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .pm-auth-customerCard .pm-auth-formPanel {
+    box-sizing: border-box;
+    width: 100%;
+    max-height: none;
+    padding: 20px 22px 34px;
+  }
+
+  .pm-auth-customerCard .pm-auth-loginPanelAway,
+  .pm-auth-customerCard .pm-auth-signupPanel {
+    overflow: hidden;
+  }
+
+  .pm-auth-customerCard .pm-auth-signupPanelActive {
+    overflow: visible;
+  }
+
+  .pm-auth-customerCard .pm-auth-primaryButton {
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 360px) {
+  .pm-auth-customerCard .pm-auth-formPanel {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .pm-auth-customerCard .pm-auth-termsLabel {
+    gap: 8px;
+    font-size: 12px;
   }
 }

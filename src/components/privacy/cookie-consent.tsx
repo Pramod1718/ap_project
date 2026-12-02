@@ -21,46 +21,40 @@ declare global {
 
 export default function CookieConsent() {
   const pathname = usePathname();
-  const [consent, setConsent] = useState<Consent | null>(null);
+  const [consent, setConsent] = useState<Consent | null | undefined>(undefined);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [analyticsEnabled, setAnalyticsEnabled] = useState(false);
   const [analyticsReady, setAnalyticsReady] = useState(false);
   const [storageMessage, setStorageMessage] = useState("");
 
   useEffect(() => {
-    let active = true;
-    const timer = window.setTimeout(() => {
-      try {
-        const saved = window.localStorage.getItem(CONSENT_KEY);
+    // Read consent before showing the banner so returning visitors do not see
+    // it flash over the page while preferences are being restored.
+    try {
+      const saved = window.localStorage.getItem(CONSENT_KEY);
 
-        if (saved) {
-          const parsed: unknown = JSON.parse(saved);
-
-          if (
-            parsed &&
-            typeof parsed === "object" &&
-            "analytics" in parsed &&
-            typeof parsed.analytics === "boolean"
-          ) {
-            if (!active) return;
-            setConsent({ analytics: parsed.analytics });
-            setAnalyticsEnabled(parsed.analytics);
-          }
-        }
-      } catch (error) {
-        console.error("Could not read PocketMart cookie preferences:", error);
-        if (active) {
-          setStorageMessage(
-            "Your browser could not save cookie preferences. Your choice will apply until you close this tab.",
-          );
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (
+          parsed &&
+          typeof parsed === "object" &&
+          "analytics" in parsed &&
+          typeof parsed.analytics === "boolean"
+        ) {
+          const restored = { analytics: parsed.analytics };
+          setConsent(restored);
+          setAnalyticsEnabled(restored.analytics);
+          return;
         }
       }
-    }, 0);
-
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
+      setConsent(null);
+    } catch (error) {
+      console.error("Could not read PocketMart cookie preferences:", error);
+      setStorageMessage(
+        "Your browser could not read saved cookie preferences. Your choice will apply until you close this tab.",
+      );
+      setConsent(null);
+    }
   }, []);
 
   useEffect(() => {
@@ -116,7 +110,7 @@ export default function CookieConsent() {
         />
       )}
 
-      {consent === null ? (
+      {consent === undefined ? null : consent === null ? (
         <section
           className="pm-cookie-banner"
           role="region"
@@ -176,15 +170,7 @@ export default function CookieConsent() {
             )}
           </div>
         </section>
-      ) : (
-        <button
-          type="button"
-          className="pm-cookie-preferences"
-          onClick={() => setConsent(null)}
-        >
-          Cookie preferences
-        </button>
-      )}
+      ) : null}
     </>
   );
 }

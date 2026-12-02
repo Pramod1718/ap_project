@@ -17,7 +17,7 @@ export default async function ProtectedAdminLayout({
   return (
     <div className="min-h-screen">
       <PocketMartSidebar role="admin" />
-      <div className="pb-24 lg:pl-[104px] lg:pb-0">{children}</div>
+      <div className="pm-role-content pb-24 lg:pl-[104px] lg:pb-0">{children}</div>
     </div>
   );
 }

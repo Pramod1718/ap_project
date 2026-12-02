@@ -9,6 +9,7 @@ import "./site.css";
 import "./experience.css";
 import "lenis/dist/lenis.css";
 import CookieConsent from "@/components/privacy/cookie-consent";
+import SiteOpeningAnimation from "@/components/ui/site-opening-animation";
 import { siteUrl } from "@/lib/site";
 
 const lato = Lato({
@@ -76,6 +77,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <MotionProvider />
+        <SiteOpeningAnimation />
         {children}
         <CookieConsent />
         <CommandMenu />

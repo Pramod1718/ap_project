@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { trackPocketMartEvent } from "@/lib/analytics";
@@ -10,8 +10,6 @@ import AuthPageShell, {
 } from "@/components/auth/auth-page-shell";
 
 type AuthMode = "login" | "signup";
-
-const AUTH_PAGE_TURN_MS = 900;
 
 function EyeIcon({ hidden }: { hidden: boolean }) {
   return (
@@ -51,8 +49,6 @@ export default function CustomerAuthPanel() {
   const [mode, setMode] = useState<AuthMode>(
     pathname === "/signup" ? "signup" : "login",
   );
-  const [peelingTo, setPeelingTo] = useState<AuthMode | null>(null);
-  const switchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -76,30 +72,16 @@ export default function CustomerAuthPanel() {
 
   useEffect(() => {
     function syncModeFromHistory() {
-      if (switchTimer.current) {
-        clearTimeout(switchTimer.current);
-        switchTimer.current = null;
-      }
-
       setMode(window.location.pathname === "/signup" ? "signup" : "login");
-      setPeelingTo(null);
     }
 
     window.addEventListener("popstate", syncModeFromHistory);
     return () => window.removeEventListener("popstate", syncModeFromHistory);
   }, []);
 
-  useEffect(
-    () => () => {
-      if (switchTimer.current) clearTimeout(switchTimer.current);
-    },
-    [],
-  );
-
   function switchAuthMode(nextMode: AuthMode) {
     if (
       nextMode === mode ||
-      switchTimer.current ||
       isSubmitting ||
       isCreatingAccount ||
       isSendingRecovery
@@ -108,16 +90,7 @@ export default function CustomerAuthPanel() {
     }
 
     setMode(nextMode);
-    setPeelingTo(nextMode);
-    const turnDuration = window.matchMedia("(prefers-reduced-motion: reduce)")
-      .matches
-      ? 0
-      : AUTH_PAGE_TURN_MS;
-    switchTimer.current = setTimeout(() => {
-      router.push(nextMode === "signup" ? "/signup" : "/login");
-      setPeelingTo(null);
-      switchTimer.current = null;
-    }, turnDuration);
+    router.push(nextMode === "signup" ? "/signup" : "/login");
   }
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
@@ -337,11 +310,9 @@ export default function CustomerAuthPanel() {
       footerText="Secure customer access · PocketMart · Scan. Select. Collect."
       signupMode={isSignup}
       customerMode
-      peelingTo={peelingTo}
       modeSwitch={{
         label: isSignup ? "Log In" : "Sign Up",
         disabled:
-          peelingTo !== null ||
           isSubmitting ||
           isCreatingAccount ||
           isSendingRecovery,
@@ -652,7 +623,7 @@ export default function CustomerAuthPanel() {
                       }
                       className={"pm-auth-checkbox"}
                     />
-                    <span>I agree to the <Link href="/terms" className="font-semibold text-[#355E3B] underline decoration-[#A68A45] underline-offset-2">Terms and Conditions</Link>.</span>
+                    <span>I agree to the <Link href="/terms" className="font-semibold text-white underline decoration-[#D8C99F] underline-offset-2 hover:text-[#E4D3A6]">Terms and Conditions</Link>.</span>
                   </label>
                   <label className={"pm-auth-termsLabel"}>
                     <input
@@ -663,7 +634,7 @@ export default function CustomerAuthPanel() {
                       }
                       className={"pm-auth-checkbox"}
                     />
-                    <span>I agree to the <Link href="/privacy" className="font-semibold text-[#355E3B] underline decoration-[#A68A45] underline-offset-2">Privacy Policy</Link>.</span>
+                    <span>I agree to the <Link href="/privacy" className="font-semibold text-white underline decoration-[#D8C99F] underline-offset-2 hover:text-[#E4D3A6]">Privacy Policy</Link>.</span>
                   </label>
                 </div>
 
