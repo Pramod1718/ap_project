@@ -1952,3 +1952,167 @@
     transition: none !important;
   }
 }
+
+
+/* Staff auth layout: separate the decorative welcome panel from the form. */
+.pm-auth-staffShell {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  flex-direction: column;
+}
+.pm-auth-staffShell .pm-auth-stage {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  justify-content: center;
+  margin-top: clamp(16px, 3vh, 28px);
+  margin-bottom: 8px;
+}
+.pm-auth-staffCard {
+  height: min(680px, calc(100dvh - 210px));
+  min-height: 570px;
+}
+.pm-auth-staffCard .pm-auth-blade {
+  z-index: 0;
+  inset: 0 0 0 49%;
+}
+.pm-auth-staffCard .pm-auth-welcomeContent {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 0 51%;
+  width: 49%;
+  height: 100%;
+  justify-content: center;
+  padding: 38px clamp(22px, 4vw, 58px);
+  overflow: hidden;
+  pointer-events: none;
+}
+.pm-auth-staffCard .pm-auth-welcomeTitle {
+  font-size: clamp(32px, 3.5vw, 48px);
+}
+.pm-auth-staffCard .pm-auth-welcomeText {
+  max-width: 330px;
+}
+.pm-auth-staffCard .pm-staff-login-panel {
+  z-index: 3;
+  left: 4%;
+  width: 43%;
+  max-height: calc(100% - 40px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 22px clamp(18px, 2.4vw, 34px);
+}
+.pm-auth-staffCard .pm-staff-login-success {
+  z-index: 6;
+}
+.pm-auth-staffShell .pm-auth-footer {
+  margin: 12px 0 0;
+  padding: 8px 12px 0;
+  line-height: 1.45;
+}
+@media (max-width: 700px) {
+  .pm-auth-staffShell {
+    padding: 14px 14px 16px;
+  }
+  .pm-auth-staffShell .pm-auth-topbar {
+    min-height: 42px;
+    gap: 10px;
+  }
+  .pm-auth-staffShell .pm-auth-brandMark {
+    width: 36px;
+    height: 36px;
+  }
+  .pm-auth-staffShell .pm-auth-homeLink {
+    min-height: 36px;
+    padding: 0 11px;
+    font-size: 11px;
+  }
+  .pm-auth-staffShell .pm-auth-stage {
+    flex: 1 0 auto;
+    justify-content: center;
+    margin-top: 16px;
+    margin-bottom: 0;
+  }
+  .pm-auth-staffShell .pm-auth-intro {
+    margin-bottom: 14px;
+  }
+  .pm-auth-staffShell .pm-auth-pageTitle {
+    font-size: clamp(22px, 6vw, 28px);
+  }
+  .pm-auth-staffCard {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 24px;
+  }
+  .pm-auth-staffCard::before {
+    z-index: 5;
+    pointer-events: none;
+  }
+  .pm-auth-staffCard .pm-auth-blade,
+  .pm-auth-staffCard .pm-auth-welcomeContent {
+    display: none;
+  }
+  .pm-auth-staffCard .pm-staff-login-panel {
+    position: relative;
+    inset: auto;
+    top: auto;
+    left: auto;
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    padding: clamp(22px, 6vw, 30px) clamp(18px, 6vw, 26px);
+    transform: none;
+  }
+  .pm-auth-staffCard .pm-staff-login-panel .pm-auth-formContents {
+    width: 100%;
+    max-width: 440px;
+  }
+  .pm-auth-staffCard .pm-auth-formBrand {
+    margin-bottom: 18px;
+  }
+  .pm-auth-staffCard .pm-auth-formTitle {
+    font-size: clamp(27px, 7vw, 32px);
+  }
+  .pm-auth-staffCard .pm-auth-formDescription {
+    font-size: 13px;
+  }
+  .pm-auth-staffCard .pm-auth-form {
+    gap: 16px;
+    margin-top: 20px;
+  }
+  .pm-auth-staffCard .pm-auth-label {
+    font-size: 12px;
+  }
+  .pm-auth-staffCard .pm-auth-input {
+    min-height: 50px;
+    font-size: 16px;
+  }
+  .pm-auth-staffCard .pm-auth-primaryButton,
+  .pm-auth-staffCard .pm-auth-secondaryButton {
+    min-height: 50px;
+    font-size: 14px;
+  }
+  .pm-auth-staffCard .pm-auth-panelDivider {
+    margin: 16px 0;
+  }
+  .pm-auth-staffShell .pm-auth-footer {
+    margin-top: 10px;
+    padding: 0 10px;
+    font-size: 10px;
+    letter-spacing: 0.03em;
+  }
+}
+@media (max-width: 360px) {
+  .pm-auth-staffShell {
+    padding-right: 11px;
+    padding-left: 11px;
+  }
+  .pm-auth-staffCard .pm-staff-login-panel {
+    padding-right: 17px;
+    padding-left: 17px;
+  }
+}
