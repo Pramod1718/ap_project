@@ -78,8 +78,8 @@ export default function StorefrontPage() {
       gsap.fromTo(drawer, { y: "100%" }, { y: "0%", duration: 0.42, ease: "power3.out" });
     } else {
       gsap.killTweensOf([drawer, backdrop]);
-      gsap.to(drawer, { y: "100%", duration: 0.3, ease: "power2.in" });
-      gsap.to(backdrop, { autoAlpha: 0, duration: 0.24, ease: "power1.out", onComplete: () => setDrawerMounted(false) });
+      gsap.to(backdrop, { autoAlpha: 0, duration: 0.24, ease: "power1.out" });
+      gsap.to(drawer, { y: "100%", duration: 0.3, ease: "power2.in", onComplete: () => setDrawerMounted(false) });
     }
   }, [drawerOpen, drawerMounted]);
 
