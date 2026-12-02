@@ -170,15 +170,7 @@ export default function CookieConsent() {
             )}
           </div>
         </section>
-      ) : (
-        <button
-          type="button"
-          className="pm-cookie-preferences"
-          onClick={() => setConsent(null)}
-        >
-          Cookie preferences
-        </button>
-      )}
+      ) : null}
     </>
   );
 }
