@@ -116,7 +116,7 @@ export default function CookieConsent() {
         />
       )}
 
-      {consent === null ? (
+      {consent === null && (
         <section
           className="pm-cookie-banner"
           role="region"
@@ -176,14 +176,6 @@ export default function CookieConsent() {
             )}
           </div>
         </section>
-      ) : (
-        <button
-          type="button"
-          className="pm-cookie-preferences"
-          onClick={() => setConsent(null)}
-        >
-          Cookie preferences
-        </button>
       )}
     </>
   );
