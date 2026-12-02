@@ -1776,3 +1776,25 @@
     animation: none !important;
   }
 }
+
+/* Keep the desktop create-account form in the page flow, not an inner scroll box. */
+@media (min-width: 701px) {
+  .pm-auth-customerCard.pm-auth-authCardSignup {
+    height: 920px;
+    min-height: 920px;
+  }
+
+  .pm-auth-customerCard.pm-auth-authCardSignup .pm-auth-signupPanel,
+  .pm-auth-customerCard.pm-auth-authCardSignup .pm-auth-signupPanelActive {
+    top: 0;
+    max-height: none;
+    height: 100%;
+    overflow: visible;
+    padding-top: 38px;
+    padding-bottom: 38px;
+  }
+
+  .pm-auth-customerCard.pm-auth-authCardSignup .pm-auth-signupPanelActive {
+    transform: translate3d(0, 0, 0);
+  }
+}
