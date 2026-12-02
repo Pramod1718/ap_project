@@ -838,6 +838,11 @@ h1, h2, h3, h4, h5, h6 {
 .pm-role-logout { color:rgba(255,226,219,.9); }
 .pm-sidebar-footnote { padding:4px 2px 0; color:rgba(247,245,238,.34); font-size:8px; letter-spacing:.13em; text-align:center; white-space:nowrap; }
 .pm-role-sidebar.is-collapsed .pm-role-session-status { justify-content:center; padding:0; }
+.pm-role-sidebar.is-collapsed .pm-sidebar-windowbar { justify-content:center; }
+.pm-role-sidebar.is-collapsed .pm-window-dot { display:none; }
+.pm-role-sidebar.is-collapsed .pm-sidebar-toggle { margin-left:0; }
+@media (min-width:1024px) { .pm-role-mobile-nav { display:none!important; } }
+@media (max-width:1023px) { .pm-role-sidebar { display:none!important; } }
 @media (min-width:1024px) { body:has(.pm-role-sidebar.is-expanded) .pm-role-content { padding-left:280px!important; } }
 @media (prefers-reduced-motion:reduce) { .pm-role-sidebar,.pm-role-sidebar * { transition-duration:.01ms!important; } }
 
