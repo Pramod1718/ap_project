@@ -963,3 +963,49 @@ h1, h2, h3, h4, h5, h6 {
 .pm-checkout-card .pm-bag-checkout { min-height:45px!important; }
 @media (min-width:640px) { .pm-storefront-shell { padding:24px 0; } .pm-storefront-phone { min-height:calc(100svh - 48px); border:1px solid #e8e8e3; border-radius:18px; } .pm-store-sticky-cta { bottom:24px; border-radius:0 0 18px 18px; } .pm-bag-drawer { bottom:18px; border-radius:25px; } }
 @media (prefers-reduced-motion:reduce) { .pm-bag-drawer,.pm-bag-backdrop { transition:none!important; } }
+
+
+/* Mobile role navigation: keep labels readable and badges inside each tab. */
+@media (max-width: 1023px) {
+  .pm-role-mobile-nav {
+    box-sizing: border-box;
+    min-height: 66px;
+    grid-auto-columns: minmax(64px, 1fr);
+    gap: 3px;
+    padding: 6px;
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .pm-role-mobile-link {
+    position: relative;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 52px;
+    gap: 4px;
+    padding: 5px 4px;
+    white-space: nowrap;
+    line-height: 1.1;
+    font-size: clamp(9px, 2.45vw, 10px);
+  }
+  .pm-role-mobile-link > span {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pm-role-mobile-link .pm-nav-badge,
+  .pm-role-mobile-link [data-nav-badge] {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    z-index: 2;
+    max-width: 22px;
+    overflow: hidden;
+    border-radius: 999px;
+    padding: 2px 5px;
+    line-height: 1;
+    font-size: 9px;
+  }
+}

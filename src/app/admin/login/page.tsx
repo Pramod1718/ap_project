@@ -7,6 +7,7 @@ import { useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import AuthPageShell, {
   AuthPanelBrand,
+  AuthSuccessOverlay,
 } from "@/components/auth/auth-page-shell";
 
 type MfaResponse = {
@@ -172,6 +173,7 @@ export default function AdminLoginPage() {
   const [code, setCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [isSuccess, setIsSuccess] = useState(false);
 
   async function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -298,8 +300,11 @@ export default function AdminLoginPage() {
         return;
       }
 
-      router.replace("/admin/dashboard");
-      router.refresh();
+      setIsSuccess(true);
+      window.setTimeout(() => {
+        router.replace("/admin/dashboard");
+        router.refresh();
+      }, 1050);
     } catch (error) {
       setErrorMessage(
         error instanceof Error
@@ -340,8 +345,11 @@ export default function AdminLoginPage() {
       setSecret("");
       setCode("");
 
-      router.replace("/admin/dashboard");
-      router.refresh();
+      setIsSuccess(true);
+      window.setTimeout(() => {
+        router.replace("/admin/dashboard");
+        router.refresh();
+      }, 1050);
     } catch (error) {
       setErrorMessage(
         error instanceof Error
@@ -386,6 +394,7 @@ export default function AdminLoginPage() {
 
   return (
     <AuthPageShell
+      adminMode
       audience="POCKETMART · ADMIN ACCESS"
       pageTitle={
         <>
@@ -759,6 +768,7 @@ export default function AdminLoginPage() {
 
         </div>
       </section>
+      <AuthSuccessOverlay visible={isSuccess} kicker="ACCESS VERIFIED" title="Welcome to PocketMart" description="Preparing your administrator workspace" />
     </AuthPageShell>
   );
 }

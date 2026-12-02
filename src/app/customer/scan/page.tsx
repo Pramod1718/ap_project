@@ -570,20 +570,8 @@ export default function ScanPage() {
         );
       }
 
-      // Confirm the database created a task visible to its requesting customer.
-      const { data: createdTask, error: verifyTaskError } = await supabase
-        .from("staff_tasks")
-        .select("id, status")
-        .eq("id", data)
-        .maybeSingle();
-
-      if (verifyTaskError || !createdTask) {
-        console.error("Collection task verification failed:", verifyTaskError);
-        throw new Error(
-          "We could not confirm that your request reached the collection queue. Please refresh and try again."
-        );
-      }
-
+      // The RPC returns only after its transaction has created the staff task.
+      // Avoid a second RLS-protected read that can falsely report a failed request.
       await loadCart();
 
       setMessage(
@@ -592,7 +580,12 @@ export default function ScanPage() {
     } catch (error) {
       console.error("Individual collection request error:", error);
 
-      setMessage("We couldn't request this product for collection. Please try again.");
+      const detail = error instanceof Error ? error.message : "";
+      setMessage(
+        detail
+          ? `We couldn't send this collection request: ${detail}`
+          : "We couldn't send this collection request. Please refresh and try again."
+      );
     } finally {
       requestingItemRef.current = null;
       setRequestingItemId("");

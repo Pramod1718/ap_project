@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import AuthPageShell, {
   AuthPanelBrand,
+  AuthSuccessOverlay,
 } from "@/components/auth/auth-page-shell";
 
 function EyeIcon({ hidden }: { hidden: boolean }) {
@@ -38,6 +39,7 @@ export default function StaffLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [isSuccess, setIsSuccess] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -106,8 +108,11 @@ export default function StaffLoginPage() {
         return;
       }
 
-      router.replace("/staff/dashboard");
-      router.refresh();
+      setIsSuccess(true);
+      window.setTimeout(() => {
+        router.replace("/staff/dashboard");
+        router.refresh();
+      }, 1050);
     } catch (error) {
       console.error("PocketMart staff login error:", error);
       setErrorMessage("Unable to connect to PocketMart. Please try again.");
@@ -118,6 +123,7 @@ export default function StaffLoginPage() {
 
   return (
     <AuthPageShell
+      staffMode
       audience="POCKETMART · STAFF ACCESS"
       pageTitle={
         <>
@@ -133,7 +139,7 @@ export default function StaffLoginPage() {
       footerText="Secure access for authorised PocketMart staff."
     >
       <section
-        className="pm-auth-formPanel pm-auth-loginPanel"
+        className="pm-auth-formPanel pm-auth-loginPanel pm-staff-login-panel"
         aria-labelledby="staff-login-title"
       >
         <div className="pm-auth-formContents">
@@ -244,6 +250,7 @@ export default function StaffLoginPage() {
             Staff accounts are provided by the PocketMart administrator.
           </p>
         </div>
+        <AuthSuccessOverlay visible={isSuccess} kicker="ACCESS VERIFIED" title="Welcome to PocketMart" description="Preparing your staff workspace" />
       </section>
     </AuthPageShell>
   );

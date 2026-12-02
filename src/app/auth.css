@@ -1707,3 +1707,430 @@
     font-size: 12px;
   }
 }
+
+
+/* Staff sign-in layout: keep the PocketMart wordmark and fields aligned. */
+.pm-staff-login-panel {
+  box-sizing: border-box;
+  width: 46%;
+  max-height: calc(100% - 40px);
+  padding: 18px 24px;
+}
+.pm-staff-login-panel .pm-auth-formBrand {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-width: 0;
+  margin: 0 0 22px;
+}
+.pm-staff-login-panel .pm-auth-formBrandIcon {
+  flex: 0 0 30px;
+}
+.pm-staff-login-panel .pm-auth-formBrandText {
+  display: inline-block;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.pm-staff-login-panel .pm-auth-formEyebrow {
+  margin: 0;
+  line-height: 1.4;
+}
+.pm-staff-login-panel .pm-auth-formTitle {
+  margin-top: 7px;
+  line-height: 1.12;
+}
+.pm-staff-login-panel .pm-auth-formDescription {
+  margin-top: 8px;
+  line-height: 1.5;
+}
+.pm-staff-login-panel .pm-auth-form {
+  gap: 13px;
+  margin-top: 19px;
+}
+.pm-staff-login-panel .pm-auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pm-staff-login-panel .pm-auth-label {
+  margin: 0;
+  line-height: 1.35;
+}
+.pm-staff-login-panel .pm-auth-input {
+  box-sizing: border-box;
+  line-height: 1.35;
+}
+.pm-staff-login-panel .pm-auth-primaryButton,
+.pm-staff-login-panel .pm-auth-secondaryButton {
+  flex-shrink: 0;
+}
+.pm-staff-login-panel .pm-auth-panelNote,
+.pm-staff-login-panel .pm-auth-switchText {
+  line-height: 1.5;
+}
+.pm-staff-login-success {
+  position: absolute;
+  z-index: 5;
+  inset: 12px 12px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(166, 138, 69, 0.55);
+  border-radius: 24px;
+  padding: 28px;
+  color: #f7f5ee;
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(166, 138, 69, 0.2), transparent 48%),
+    linear-gradient(145deg, #244d38, #173b2f);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(12px) scale(0.98);
+  transition: opacity 260ms ease, transform 360ms cubic-bezier(.2,.8,.2,1);
+}
+.pm-staff-login-success.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+.pm-staff-success-mark {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  border: 1px solid rgba(220, 205, 155, 0.65);
+  border-radius: 50%;
+  color: #f7f5ee;
+  background: rgba(247, 245, 238, 0.1);
+  animation: pm-staff-success-pop 520ms cubic-bezier(.2,.8,.2,1) both;
+}
+.pm-staff-success-mark svg {
+  width: 32px;
+  height: 32px;
+}
+.pm-staff-success-kicker {
+  margin-top: 22px;
+  color: #d8c99f;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .2em;
+}
+.pm-staff-login-success h3 {
+  margin-top: 8px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(25px, 3vw, 34px);
+  line-height: 1.15;
+}
+.pm-staff-login-success > p:last-of-type {
+  margin-top: 8px;
+  color: rgba(247,245,238,.76);
+  font-size: 13px;
+}
+.pm-staff-success-progress {
+  width: min(220px, 80%);
+  height: 3px;
+  overflow: hidden;
+  margin-top: 28px;
+  border-radius: 999px;
+  background: rgba(247,245,238,.2);
+}
+.pm-staff-success-progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: #d8c99f;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.pm-staff-login-success.is-visible .pm-staff-success-progress span {
+  animation: pm-staff-success-progress 980ms ease-out forwards;
+}
+@keyframes pm-staff-success-pop {
+  from { opacity: 0; transform: scale(.65) rotate(-12deg); }
+  to { opacity: 1; transform: scale(1) rotate(0); }
+}
+@keyframes pm-staff-success-progress {
+  to { transform: scaleX(1); }
+}
+@media (max-width: 700px) {
+  .pm-staff-login-panel {
+    width: 100%;
+    left: 0;
+    padding: 20px 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pm-staff-login-success,
+  .pm-staff-success-mark,
+  .pm-staff-success-progress span {
+    animation: none !important;
+    transition-duration: .01ms !important;
+  }
+  .pm-staff-login-success.is-visible .pm-staff-success-progress span {
+    transform: scaleX(1);
+  }
+}
+
+
+/* Consistent entrance motion shared by customer, staff, admin and recovery auth pages. */
+@keyframes pm-auth-soft-rise {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    filter: blur(0);
+  }
+}
+.pm-auth-topbar {
+  animation: pm-auth-soft-rise 560ms cubic-bezier(.2,.75,.25,1) both;
+}
+.pm-auth-stage > .pm-auth-intro {
+  animation: pm-auth-soft-rise 620ms cubic-bezier(.2,.75,.25,1) 70ms both;
+}
+.pm-auth-authCard .pm-auth-welcomeContent > * {
+  animation: pm-auth-soft-rise 560ms cubic-bezier(.2,.75,.25,1) both;
+}
+.pm-auth-authCard .pm-auth-welcomeBrand { animation-delay: 180ms; }
+.pm-auth-authCard .pm-auth-welcomeKicker { animation-delay: 250ms; }
+.pm-auth-authCard .pm-auth-welcomeTitle { animation-delay: 320ms; }
+.pm-auth-authCard .pm-auth-welcomeText { animation-delay: 390ms; }
+.pm-auth-authCard .pm-auth-formContents > * {
+  animation: pm-auth-soft-rise 520ms cubic-bezier(.2,.75,.25,1) both;
+}
+.pm-auth-authCard .pm-auth-formContents > :nth-child(1) { animation-delay: 210ms; }
+.pm-auth-authCard .pm-auth-formContents > :nth-child(2) { animation-delay: 270ms; }
+.pm-auth-authCard .pm-auth-formContents > :nth-child(3) { animation-delay: 330ms; }
+.pm-auth-authCard .pm-auth-formContents > :nth-child(4) { animation-delay: 390ms; }
+.pm-auth-authCard .pm-auth-formContents > :nth-child(5) { animation-delay: 450ms; }
+.pm-auth-authCard .pm-auth-formContents form > * {
+  animation: pm-auth-soft-rise 480ms cubic-bezier(.2,.75,.25,1) both;
+}
+.pm-auth-authCard .pm-auth-formContents form > :nth-child(1) { animation-delay: 410ms; }
+.pm-auth-authCard .pm-auth-formContents form > :nth-child(2) { animation-delay: 470ms; }
+.pm-auth-authCard .pm-auth-formContents form > :nth-child(3) { animation-delay: 530ms; }
+.pm-auth-authCard .pm-auth-formContents form > :nth-child(4) { animation-delay: 590ms; }
+.pm-auth-stage > .pm-auth-footer {
+  animation: pm-auth-soft-rise 520ms cubic-bezier(.2,.75,.25,1) 460ms both;
+}
+.pm-auth-primaryButton,
+.pm-auth-secondaryButton {
+  transition:
+    transform 220ms cubic-bezier(.2,.8,.2,1),
+    box-shadow 220ms ease,
+    filter 220ms ease;
+}
+.pm-auth-primaryButton:hover:not(:disabled),
+.pm-auth-secondaryButton:hover {
+  transform: translateY(-2px);
+}
+.pm-auth-primaryButton:active:not(:disabled),
+.pm-auth-secondaryButton:active {
+  transform: translateY(0) scale(.985);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pm-auth-topbar,
+  .pm-auth-stage > .pm-auth-intro,
+  .pm-auth-authCard .pm-auth-welcomeContent > *,
+  .pm-auth-authCard .pm-auth-formContents > *,
+  .pm-auth-authCard .pm-auth-formContents form > *,
+  .pm-auth-stage > .pm-auth-footer {
+    animation: none !important;
+    filter: none !important;
+    translate: none !important;
+  }
+  .pm-auth-primaryButton,
+  .pm-auth-secondaryButton {
+    transition: none !important;
+  }
+}
+
+
+/* Staff auth layout: separate the decorative welcome panel from the form. */
+.pm-auth-staffShell {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  flex-direction: column;
+}
+.pm-auth-staffShell .pm-auth-stage {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  justify-content: center;
+  margin-top: clamp(16px, 3vh, 28px);
+  margin-bottom: 8px;
+}
+.pm-auth-staffCard {
+  height: min(680px, calc(100dvh - 210px));
+  min-height: 570px;
+}
+.pm-auth-staffCard .pm-auth-blade {
+  z-index: 0;
+  inset: 0 0 0 49%;
+}
+.pm-auth-staffCard .pm-auth-welcomeContent {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 0 51%;
+  width: 49%;
+  height: 100%;
+  justify-content: center;
+  padding: 38px clamp(22px, 4vw, 58px);
+  overflow: hidden;
+  pointer-events: none;
+}
+.pm-auth-staffCard .pm-auth-welcomeTitle {
+  font-size: clamp(32px, 3.5vw, 48px);
+}
+.pm-auth-staffCard .pm-auth-welcomeText {
+  max-width: 330px;
+}
+.pm-auth-staffCard .pm-staff-login-panel {
+  z-index: 3;
+  left: 4%;
+  width: 43%;
+  max-height: calc(100% - 40px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 22px clamp(18px, 2.4vw, 34px);
+}
+.pm-auth-staffCard .pm-staff-login-success {
+  z-index: 6;
+}
+.pm-auth-staffShell .pm-auth-footer {
+  margin: 12px 0 0;
+  padding: 8px 12px 0;
+  line-height: 1.45;
+}
+@media (max-width: 700px) {
+  .pm-auth-staffShell {
+    padding: 14px 14px 16px;
+  }
+  .pm-auth-staffShell .pm-auth-topbar {
+    min-height: 42px;
+    gap: 10px;
+  }
+  .pm-auth-staffShell .pm-auth-brandMark {
+    width: 36px;
+    height: 36px;
+  }
+  .pm-auth-staffShell .pm-auth-homeLink {
+    min-height: 36px;
+    padding: 0 11px;
+    font-size: 11px;
+  }
+  .pm-auth-staffShell .pm-auth-stage {
+    flex: 1 0 auto;
+    justify-content: center;
+    margin-top: 16px;
+    margin-bottom: 0;
+  }
+  .pm-auth-staffShell .pm-auth-intro {
+    margin-bottom: 14px;
+  }
+  .pm-auth-staffShell .pm-auth-pageTitle {
+    font-size: clamp(22px, 6vw, 28px);
+  }
+  .pm-auth-staffCard {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 24px;
+  }
+  .pm-auth-staffCard::before {
+    z-index: 5;
+    pointer-events: none;
+  }
+  .pm-auth-staffCard .pm-auth-blade,
+  .pm-auth-staffCard .pm-auth-welcomeContent {
+    display: none;
+  }
+  .pm-auth-staffCard .pm-staff-login-panel {
+    position: relative;
+    inset: auto;
+    top: auto;
+    left: auto;
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    padding: clamp(22px, 6vw, 30px) clamp(18px, 6vw, 26px);
+    transform: none;
+  }
+  .pm-auth-staffCard .pm-staff-login-panel .pm-auth-formContents {
+    width: 100%;
+    max-width: 440px;
+  }
+  .pm-auth-staffCard .pm-auth-formBrand {
+    margin-bottom: 18px;
+  }
+  .pm-auth-staffCard .pm-auth-formTitle {
+    font-size: clamp(27px, 7vw, 32px);
+  }
+  .pm-auth-staffCard .pm-auth-formDescription {
+    font-size: 13px;
+  }
+  .pm-auth-staffCard .pm-auth-form {
+    gap: 16px;
+    margin-top: 20px;
+  }
+  .pm-auth-staffCard .pm-auth-label {
+    font-size: 12px;
+  }
+  .pm-auth-staffCard .pm-auth-input {
+    min-height: 50px;
+    font-size: 16px;
+  }
+  .pm-auth-staffCard .pm-auth-primaryButton,
+  .pm-auth-staffCard .pm-auth-secondaryButton {
+    min-height: 50px;
+    font-size: 14px;
+  }
+  .pm-auth-staffCard .pm-auth-panelDivider {
+    margin: 16px 0;
+  }
+  .pm-auth-staffShell .pm-auth-footer {
+    margin-top: 10px;
+    padding: 0 10px;
+    font-size: 10px;
+    letter-spacing: 0.03em;
+  }
+}
+@media (max-width: 360px) {
+  .pm-auth-staffShell {
+    padding-right: 11px;
+    padding-left: 11px;
+  }
+  .pm-auth-staffCard .pm-staff-login-panel {
+    padding-right: 17px;
+    padding-left: 17px;
+  }
+}
+
+
+/* Shared success transition for customer login, signup, staff and admin. */
+.pm-auth-success-overlay {
+  position: absolute;
+  z-index: 8;
+  inset: 12px;
+}
+.pm-auth-adminShell .pm-auth-authCard,
+.pm-auth-customerShell .pm-auth-authCard {
+  isolation: isolate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pm-auth-success-overlay .pm-staff-success-mark,
+  .pm-auth-success-overlay .pm-staff-success-progress span {
+    animation: none !important;
+  }
+}

@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { trackPocketMartEvent } from "@/lib/analytics";
 import AuthPageShell, {
   AuthPanelBrand,
+  AuthSuccessOverlay,
 } from "@/components/auth/auth-page-shell";
 
 type AuthMode = "login" | "signup";
@@ -69,6 +70,7 @@ export default function CustomerAuthPanel() {
   const [isCreatingAccount, setIsCreatingAccount] = useState(false);
   const [signupError, setSignupError] = useState("");
   const [signupSuccess, setSignupSuccess] = useState("");
+  const [authSuccess, setAuthSuccess] = useState<"login" | "signup" | null>(null);
 
   useEffect(() => {
     function syncModeFromHistory() {
@@ -134,9 +136,11 @@ export default function CustomerAuthPanel() {
       }
 
       trackPocketMartEvent("account_login");
-      setLoginSuccess("Login successful! Opening your dashboard...");
-
-      router.push("/customer/dashboard");
+      setAuthSuccess("login");
+      window.setTimeout(() => {
+        router.replace("/customer/dashboard");
+        router.refresh();
+      }, 1050);
     } catch (error) {
       console.error("PocketMart login error:", error);
       setLoginError("Unable to connect to PocketMart. Please try again.");
@@ -266,7 +270,11 @@ export default function CustomerAuthPanel() {
       }
 
       trackPocketMartEvent("account_signup");
-      router.push(`/verify-email?email=${encodeURIComponent(cleanEmail)}`);
+      setAuthSuccess("signup");
+      window.setTimeout(() => {
+        router.replace(`/verify-email?email=${encodeURIComponent(cleanEmail)}`);
+        router.refresh();
+      }, 1050);
       setPassword("");
       setConfirmPassword("");
       setShowSignupPassword(false);
@@ -674,6 +682,12 @@ export default function CustomerAuthPanel() {
               </p>
             </div>
           </section>
+      <AuthSuccessOverlay
+        visible={authSuccess !== null}
+        kicker={authSuccess === "signup" ? "ACCOUNT CREATED" : "ACCESS VERIFIED"}
+        title={authSuccess === "signup" ? "Welcome to PocketMart" : "Welcome back"}
+        description={authSuccess === "signup" ? "Preparing your account verification" : "Preparing your customer dashboard"}
+      />
     </AuthPageShell>
   );
 }

@@ -9,6 +9,8 @@ type AuthPageShellProps = {
   footerText: string;
   signupMode?: boolean;
   customerMode?: boolean;
+  staffMode?: boolean;
+  adminMode?: boolean;
   modeSwitch?: {
     label: string;
     disabled: boolean;
@@ -52,6 +54,37 @@ export function AuthPanelBrand() {
   );
 }
 
+export function AuthSuccessOverlay({
+  visible,
+  kicker = "ACCESS VERIFIED",
+  title = "Welcome to PocketMart",
+  description = "Preparing your workspace",
+}: {
+  visible: boolean;
+  kicker?: string;
+  title?: string;
+  description?: string;
+}) {
+  return (
+    <div
+      className={`pm-staff-login-success pm-auth-success-overlay ${visible ? "is-visible" : ""}`}
+      role="status"
+      aria-live="polite"
+      aria-hidden={!visible}
+    >
+      <span className="pm-staff-success-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="m5 12.5 4.2 4.2L19 7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+      <p className="pm-staff-success-kicker">{kicker}</p>
+      <h3>{title}</h3>
+      <p>{description}</p>
+      <span className="pm-staff-success-progress" aria-hidden="true"><span /></span>
+    </div>
+  );
+}
+
 export default function AuthPageShell({
   audience,
   pageTitle,
@@ -60,12 +93,14 @@ export default function AuthPageShell({
   footerText,
   signupMode = false,
   customerMode = false,
+  staffMode = false,
+  adminMode = false,
   modeSwitch,
   children,
 }: AuthPageShellProps) {
   return (
     <main
-      className={`pm-auth-page ${customerMode ? "pm-auth-customerShell" : ""}`}
+      className={`pm-auth-page ${customerMode ? "pm-auth-customerShell" : ""} ${staffMode ? "pm-auth-staffShell" : ""} ${adminMode ? "pm-auth-adminShell" : ""}`}
     >
       <header className="pm-auth-topbar">
         <Link href="/" aria-label="PocketMart home" className="pm-auth-brand">
@@ -98,6 +133,7 @@ export default function AuthPageShell({
             "pm-auth-authCard",
             signupMode ? "pm-auth-authCardSignup" : "",
             customerMode ? "pm-auth-customerCard" : "",
+            staffMode ? "pm-auth-staffCard" : "",
           ]
             .filter(Boolean)
             .join(" ")}
