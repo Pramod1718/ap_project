@@ -871,6 +871,11 @@
   }
 
   .pm-auth-welcomeContent {
+    position: relative;
+    z-index: 2;
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
     justify-content: center;
     padding: 17px 22px 24px;
   }
