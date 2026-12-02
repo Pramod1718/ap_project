@@ -38,7 +38,7 @@ const productFields: ProductField[] = [
     placeholder: "Enter the barcode as printed",
     help: "Enter the full code shown on the product packaging.",
   },
-  { name: "brand", label: "Brand", placeholder: "Optional" },
+  { name: "brand", label: "Brand", placeholder: "Choose an existing brand or add a new one" },
   { name: "unit", label: "Unit", placeholder: "e.g. 500 g or 1 L" },
 ];
 
@@ -54,7 +54,7 @@ const extraFields: ProductField[] = [
   { name: "image_url", label: "Product image URL", placeholder: "https://..." },
 ];
 
-export default function AddProductForm() {
+export default function AddProductForm({ brands }: { brands: string[] }) {
   const router = useRouter();
 
   const [form, setForm] = useState(initialForm);
@@ -179,7 +179,7 @@ export default function AddProductForm() {
       </h2>
 
       <p className="mt-2 text-sm text-[#81897F]">
-        Enter product details and its opening inventory quantity.
+        Choose an existing brand or type a new one. Products with the same brand are automatically grouped together in the catalogue.
       </p>
 
       <form
@@ -205,11 +205,17 @@ export default function AddProductForm() {
               step={field.step}
               value={form[field.name]}
               placeholder={field.placeholder}
+              list={field.name === "brand" ? "pocketmart-brand-options" : undefined}
               aria-describedby={field.name === "barcode" ? "product-barcode-help" : undefined}
               disabled={saving}
               onChange={(event) => updateField(field.name, event.target.value)}
               className="pm-field-control disabled:cursor-not-allowed disabled:opacity-60"
             />
+            {field.name === "brand" && (
+              <datalist id="pocketmart-brand-options">
+                {brands.map((brand) => <option key={brand} value={brand} />)}
+              </datalist>
+            )}
             {field.name === "barcode" && (
               <div className="mt-3">
                 <button
