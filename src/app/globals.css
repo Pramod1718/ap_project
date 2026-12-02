@@ -796,3 +796,47 @@ button:not(.pm-compact-control) {
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-playfair-display), Georgia, serif;
 }
+
+
+/* PocketMart desktop glass sidebar */
+.pm-role-sidebar {
+  box-sizing: border-box; width: 78px; max-height: min(88vh, 780px); overflow: visible;
+  gap: .7rem; padding: .8rem; border: 1px solid rgba(255,255,255,.42); border-radius: 1.35rem;
+  color: #f7f5ee; background: linear-gradient(155deg,rgba(28,61,49,.88),rgba(12,35,28,.78));
+  -webkit-backdrop-filter: blur(28px) saturate(150%); backdrop-filter: blur(28px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18),0 22px 58px rgba(12,31,23,.3),0 4px 12px rgba(12,31,23,.14);
+}
+.pm-sidebar-windowbar { display:flex; align-items:center; gap:5px; width:100%; min-height:17px; padding:0 2px; }
+.pm-window-dot { width:9px; height:9px; flex:0 0 9px; border-radius:50%; box-shadow:inset 0 1px 1px rgba(255,255,255,.45),0 1px 2px rgba(0,0,0,.18); }
+.pm-window-red { background:#f07870; } .pm-window-amber { background:#e9bd62; } .pm-window-green { background:#78bd82; }
+.pm-sidebar-toggle { display:grid; place-items:center; width:27px; height:27px; min-height:27px!important; margin-left:auto; border:1px solid rgba(255,255,255,.16); border-radius:9px; color:#f7f5ee; background:rgba(255,255,255,.09); }
+.pm-role-brand { display:flex; align-items:center; gap:11px; width:100%; min-height:49px; color:inherit; text-decoration:none; }
+.pm-role-logo { display:flex; width:42px; height:42px; flex:0 0 42px; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,.65); border-radius:13px; color:#173b2f; background:linear-gradient(145deg,#e8d9ae,#a68a45); font-family:var(--font-playfair-display),serif; font-size:23px; font-weight:700; box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 5px 13px rgba(0,0,0,.15); }
+.pm-role-brand-copy,.pm-role-profile-copy { display:flex; min-width:0; flex-direction:column; gap:2px; white-space:nowrap; overflow:hidden; }
+.pm-role-brand-copy strong { font-family:var(--font-playfair-display),serif; font-size:17px; letter-spacing:-.025em; }
+.pm-role-brand-copy small,.pm-role-profile-copy small { color:rgba(247,245,238,.62); font-size:10px; letter-spacing:.035em; }
+.pm-role-profile { display:flex; align-items:center; gap:11px; width:100%; min-height:56px; padding:7px; border:1px solid rgba(255,255,255,.13); border-radius:13px; background:rgba(255,255,255,.075); }
+.pm-role-avatar { display:grid; width:34px; height:34px; flex:0 0 34px; place-items:center; border-radius:50%; color:#173b2f; background:#e8dfc8; font-size:11px; font-weight:900; }
+.pm-role-profile-copy strong { max-width:145px; overflow:hidden; color:#fff; font-size:12px; text-overflow:ellipsis; }
+.pm-role-divider { width:100%; height:1px; flex:0 0 1px; background:rgba(247,245,238,.16); }
+.pm-role-nav { display:flex; width:100%; flex-direction:column; gap:5px; }
+.pm-role-link { position:relative; display:flex; width:100%; min-width:0; height:43px; min-height:43px!important; align-items:center; justify-content:flex-start; gap:13px; padding:0 11px; border:1px solid transparent; border-radius:12px; color:rgba(247,245,238,.76); background:transparent; text-align:left; text-decoration:none; transition:color .18s ease,background .18s ease,border-color .18s ease; }
+.pm-role-link:hover:not(:disabled) { border-color:rgba(255,255,255,.13); color:#fff; background:rgba(255,255,255,.1); }
+.pm-role-link-active { border-color:rgba(232,217,174,.42); color:#173b2f; background:linear-gradient(110deg,#f1ead9,#d9c99e); box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 4px 12px rgba(0,0,0,.13); }
+.pm-role-link-active::before { content:""; position:absolute; left:-.8rem; width:3px; height:20px; border-radius:4px; background:#c6a65d; }
+.pm-role-item-label { overflow:hidden; font-size:12px; font-weight:700; white-space:nowrap; }
+.pm-role-link-disabled { cursor:not-allowed; opacity:.34; }
+.pm-role-tooltip { pointer-events:none; position:absolute; left:calc(100% + 12px); top:50%; z-index:60; transform:translateY(-50%) translateX(-4px); padding:8px 11px; border:1px solid rgba(182,165,138,.5); border-radius:9px; color:#173b2f; background:#fffefa; box-shadow:0 8px 22px rgba(23,59,47,.2); font-size:11px; font-weight:800; white-space:nowrap; opacity:0; transition:opacity .14s ease,transform .14s ease; }
+.pm-role-sidebar.is-collapsed .pm-role-link:hover .pm-role-tooltip,.pm-role-sidebar.is-collapsed .pm-role-link:focus-visible .pm-role-tooltip { transform:translateY(-50%) translateX(0); opacity:1; }
+.pm-role-sidebar.is-collapsed .pm-role-brand,.pm-role-sidebar.is-collapsed .pm-role-profile { justify-content:center; padding-left:0; padding-right:0; border-color:transparent; background:transparent; }
+.pm-role-sidebar.is-collapsed .pm-role-link { justify-content:center; padding:0; }
+.pm-role-session-status { display:flex; width:100%; align-items:center; gap:9px; min-height:34px; padding:0 8px; border-radius:10px; color:rgba(247,245,238,.78); font-size:10px; white-space:nowrap; }
+.pm-role-session-dot { width:8px; height:8px; flex:0 0 8px; border-radius:50%; background:#c5a55e; box-shadow:0 0 0 3px rgba(197,165,94,.14); }
+.pm-role-session-dot.is-active { background:#79c58a; box-shadow:0 0 0 3px rgba(121,197,138,.15); }
+.pm-role-session-dot.is-inactive { background:#d9a16f; } .pm-role-session-dot.is-unavailable { background:#dc8178; }
+.pm-sidebar-spacer { flex:1 1 auto; min-height:8px; }
+.pm-role-logout { color:rgba(255,226,219,.9); }
+.pm-sidebar-footnote { padding:4px 2px 0; color:rgba(247,245,238,.34); font-size:8px; letter-spacing:.13em; text-align:center; white-space:nowrap; }
+.pm-role-sidebar.is-collapsed .pm-role-session-status { justify-content:center; padding:0; }
+@media (min-width:1024px) { body:has(.pm-role-sidebar.is-expanded) .pm-role-content { padding-left:280px!important; } }
+@media (prefers-reduced-motion:reduce) { .pm-role-sidebar,.pm-role-sidebar * { transition-duration:.01ms!important; } }
