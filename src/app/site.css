@@ -200,8 +200,34 @@
   padding: 0.5rem 0 0.5rem 1rem;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 600px) {
+  .pm-cookie-banner {
+    right: max(0.65rem, env(safe-area-inset-right));
+    bottom: max(0.65rem, env(safe-area-inset-bottom));
+    width: calc(100vw - 1.3rem);
+    max-height: min(72dvh, 34rem);
+    overflow-y: auto;
+    border-radius: 0.9rem;
+    padding: 0.95rem;
+  }
+
+  .pm-cookie-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
   .pm-cookie-actions > * {
-    flex: 1 1 40%;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.65rem;
+    padding-right: 0.55rem;
+    padding-left: 0.55rem;
+    font-size: 0.75rem;
+  }
+
+  .pm-cookie-preferences {
+    right: max(0.65rem, env(safe-area-inset-right));
+    bottom: max(0.65rem, env(safe-area-inset-bottom));
   }
 }
