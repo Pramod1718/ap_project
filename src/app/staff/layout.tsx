@@ -1,9 +1,17 @@
 import type { ReactNode } from "react";
+import { redirect } from "next/navigation";
 import PocketMartSidebar from "@/components/ui/pocketmart-sidebar";
+import { requireStaffRouteAuthorization } from "@/lib/supabase/staff-auth";
 
-export default function StaffLayout({
+export default async function StaffLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
+  const authorization = await requireStaffRouteAuthorization();
+
+  if (!authorization.authorized) {
+    redirect(authorization.redirectTo);
+  }
+
   return (
     <div className="min-h-screen">
       <PocketMartSidebar role="staff" showLogout={false} />
