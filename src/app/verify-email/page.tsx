@@ -144,13 +144,13 @@ export default function VerifyEmailPage() {
             <form onSubmit={handleVerify} className="mt-7">
               <label htmlFor="email-otp" className="mb-3 block text-sm font-semibold text-[#173B2F]">Your 6-digit verification code</label>
               <div
-                className="relative grid grid-cols-6 gap-2"
+                className={`otp-entry relative grid grid-cols-6 gap-2 ${otpState === "error" ? "otp-entry-error" : ""}`}
                 onClick={() => inputRef.current?.focus()}
               >
                 {Array.from({ length: 6 }, (_, index) => (
                   <span
                     key={index}
-                    className={`relative grid aspect-[0.82] place-items-center overflow-hidden rounded-xl border text-2xl font-semibold tabular-nums transition-all duration-200 sm:aspect-square sm:text-[28px] ${
+                    className={`otp-digit relative grid aspect-[0.82] place-items-center overflow-hidden rounded-xl border text-2xl font-semibold tabular-nums transition-all duration-200 sm:aspect-square sm:text-[28px] ${
                       code[index]
                         ? "border-[#355E3B] bg-[#F1F4EC] text-[#173B2F] shadow-[0_0_0_2px_rgba(53,94,59,0.08)]"
                         : "border-[#B6A58A]/70 bg-[#FBFAF6] text-[#173B2F]"
@@ -215,7 +215,7 @@ export default function VerifyEmailPage() {
         <p className="mt-6 text-center text-[10px] font-medium tracking-[0.08em] text-[#687368]">SECURE CUSTOMER ACCESS · POCKETMART</p>
       </div>
       <style jsx>{`
-        .success-glow {
+        .otp-entry {\n          padding: 5px;\n          border-radius: 18px;\n          background: rgba(53, 94, 59, 0.035);\n          transition: background 220ms ease, box-shadow 220ms ease;\n        }\n        .otp-digit {\n          animation: digit-arrive 260ms ease both;\n        }\n        .otp-digit:nth-child(2) { animation-delay: 25ms; }\n        .otp-digit:nth-child(3) { animation-delay: 50ms; }\n        .otp-digit:nth-child(4) { animation-delay: 75ms; }\n        .otp-digit:nth-child(5) { animation-delay: 100ms; }\n        .otp-digit:nth-child(6) { animation-delay: 125ms; }\n        @keyframes digit-arrive { from { transform: translateY(4px); opacity: .65; } to { transform: translateY(0); opacity: 1; } }\n        .otp-entry-error { animation: otp-shake 360ms ease; background: #FFF1ED; }\n        @keyframes otp-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-3px); } 40%, 80% { transform: translateX(3px); } }\n        .success-panel { animation: success-enter 520ms cubic-bezier(.2,.8,.2,1) both; }\n        @keyframes success-enter { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }\n        .success-glow {
           box-shadow: 0 0 0 0 rgba(53, 94, 59, 0.18), 0 0 42px rgba(53, 94, 59, 0.28);
           animation: success-halo 1.8s ease-in-out infinite;
         }
@@ -255,7 +255,7 @@ export default function VerifyEmailPage() {
           50% { box-shadow: 0 0 0 4px rgba(185, 74, 59, 0.2); }
         }
         @media (prefers-reduced-motion: reduce) {
-          .otp-active-glow, .otp-error-mark, .success-glow, .success-check { animation: none; }
+          .otp-active-glow, .otp-error-mark, .success-glow, .success-check, .otp-digit, .success-panel, .otp-entry-error { animation: none; }
           .success-check { stroke-dashoffset: 0; }
         }
       `}</style>
