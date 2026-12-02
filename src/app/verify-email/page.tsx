@@ -134,13 +134,16 @@ export default function VerifyEmailPage() {
                 {Array.from({ length: 6 }, (_, index) => (
                   <span
                     key={index}
-                    className={`grid aspect-[0.82] place-items-center rounded-xl border text-2xl font-semibold tabular-nums transition-all duration-200 sm:aspect-square sm:text-[28px] ${
+                    className={`relative grid aspect-[0.82] place-items-center overflow-hidden rounded-xl border text-2xl font-semibold tabular-nums transition-all duration-200 sm:aspect-square sm:text-[28px] ${
                       code[index]
                         ? "border-[#355E3B] bg-[#F1F4EC] text-[#173B2F] shadow-[0_0_0_2px_rgba(53,94,59,0.08)]"
                         : "border-[#B6A58A]/70 bg-[#FBFAF6] text-[#173B2F]"
                     }`}
                   >
                     {code[index] || <span className="h-1.5 w-1.5 rounded-full bg-[#B6A58A]/70" />}
+                    {index === Math.min(code.length, 5) && code.length < 6 && (
+                      <span aria-hidden="true" className="otp-active-glow pointer-events-none absolute inset-0 rounded-xl" />
+                    )}
                   </span>
                 ))}
                 <input
@@ -193,6 +196,25 @@ export default function VerifyEmailPage() {
         </section>
         <p className="mt-6 text-center text-[10px] font-medium tracking-[0.08em] text-[#687368]">SECURE CUSTOMER ACCESS · POCKETMART</p>
       </div>
+      <style jsx>{`
+        .otp-active-glow {
+          border: 2px solid rgba(166, 138, 69, 0.9);
+          background: linear-gradient(110deg, transparent 20%, rgba(215, 194, 139, 0.32) 48%, transparent 76%);
+          background-size: 220% 100%;
+          animation: otp-sweep 1.8s ease-in-out infinite, otp-pulse 1.8s ease-in-out infinite;
+        }
+        @keyframes otp-sweep {
+          0% { background-position: 100% 0; }
+          100% { background-position: -120% 0; }
+        }
+        @keyframes otp-pulse {
+          0%, 100% { box-shadow: 0 0 0 0 rgba(166, 138, 69, 0.08); }
+          50% { box-shadow: 0 0 0 4px rgba(166, 138, 69, 0.16); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .otp-active-glow { animation: none; }
+        }
+      `}</style>
     </main>
   );
 }
