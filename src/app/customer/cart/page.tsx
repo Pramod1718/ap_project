@@ -26,8 +26,7 @@ type CartQueryItem = Omit<CartItem, "stock_quantity" | "products"> & {
   products: NonNullable<CartItem["products"]> | NonNullable<CartItem["products"]>[] | null;
 };
 
-type CheckoutStep = "cart" | "confirmation" | "payment";
-type PaymentChoice = "online" | "collection";
+type CheckoutStep = "cart" | "confirmation" | "payment-choice" | "payment";
 
 type CheckoutBill = {
   cart_id: string;
@@ -119,8 +118,6 @@ export default function CustomerCartPage() {
 
   const [errorMessage, setErrorMessage] = useState("");
   const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>("cart");
-  const [paymentChoice, setPaymentChoice] =
-    useState<PaymentChoice | null>(null);
 
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [checkoutBill, setCheckoutBill] =
@@ -466,6 +463,25 @@ export default function CustomerCartPage() {
 
     try {
       const supabase = createClient();
+      const { data: activeCart, error: activeCartError } = await supabase
+        .from("carts")
+        .select("id")
+        .eq("shopping_session_id", sessionId)
+        .eq("status", "active")
+        .maybeSingle();
+      if (activeCartError || !activeCart) {
+        throw new Error("Your active collection cart could not be found. Refresh and try again.");
+      }
+
+      const { data: taskRows, error: taskError } = await supabase
+        .from("staff_tasks")
+        .select("id,status,cart_items!inner(cart_id)")
+        .eq("cart_items.cart_id", activeCart.id);
+      if (taskError) throw taskError;
+      if (!taskRows || taskRows.length === 0 || taskRows.some((task) => task.status !== "verified")) {
+        throw new Error("You can generate the bill only after staff has scanned and verified every requested product. Check your dashboard tracker.");
+      }
+
       const { storageKey, idempotencyKey } =
         getCheckoutIdempotencyKey(sessionId);
 
@@ -506,13 +522,15 @@ export default function CustomerCartPage() {
         console.warn("Could not rotate the checkout idempotency key:", storageError);
       }
 
-      setPaymentChoice(null);
+      
       setCheckoutStep("payment");
     } catch (error) {
       console.error("Checkout submission error:", error);
-      setErrorMessage(
-        "We couldn't prepare your checkout. Review your cart and try again."
-      );
+      const detail =
+        error && typeof error === "object" && "message" in error
+          ? String(error.message)
+          : "Review your cart and try again.";
+      setErrorMessage(detail);
     } finally {
       setCheckoutBusy(false);
     }
@@ -727,9 +745,9 @@ export default function CustomerCartPage() {
                 </h2>
 
                 <p className="mt-3 text-sm leading-6 text-gray-600">
-                  Confirm to generate your bill for the products
-                  you have requested for collection. Products still
-                  in your cart will not be included.
+                  Confirm that you have finished shopping. You will then
+                  choose how you want to pay. Products still in your cart
+                  will not be included in the bill.
                 </p>
 
                 <div className="mt-5 rounded-xl border border-[#B6A58A]/50 bg-white p-4 text-left">
@@ -757,7 +775,7 @@ export default function CustomerCartPage() {
                 <div className="mt-7 grid gap-3 sm:grid-cols-2">
                   <button
                     type="button"
-                    onClick={() => void submitCheckout()}
+                    onClick={() => setCheckoutStep("payment-choice")}
                     disabled={
                       checkoutBusy ||
                       submittedItems.length === 0 ||
@@ -765,9 +783,7 @@ export default function CustomerCartPage() {
                     }
                     className="min-h-12 rounded-full bg-[#355E3B] px-6 py-3 font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {checkoutBusy
-                      ? "Generating bill..."
-                      : "Confirm and Generate Bill"}
+                    I have completed shopping
                   </button>
 
                   <button
@@ -779,6 +795,69 @@ export default function CustomerCartPage() {
                     Go back to cart
                   </button>
                 </div>
+              </div>
+            ) : checkoutStep === "payment-choice" ? (
+              <div className="mx-auto max-w-xl rounded-2xl bg-[#F7F5EE] p-6 sm:p-8">
+                <p className="text-sm font-semibold uppercase tracking-wider text-[#A68A45]">
+                  Payment method
+                </p>
+                <h2 className="mt-2 text-2xl font-bold text-[#173B2F] sm:text-3xl">
+                  How would you like to pay?
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-gray-600">
+                  Your bill is created after you select a payment method.
+                  Choose Pay at counter to generate your digital bill now.
+                </p>
+
+                <div className="mt-6 rounded-xl border border-[#B6A58A]/50 bg-white p-4">
+                  <div className="flex justify-between gap-3 text-sm text-gray-600">
+                    <span>Requested products</span>
+                    <strong className="text-[#173B2F]">{submittedItems.length}</strong>
+                  </div>
+                  <div className="mt-2 flex justify-between gap-3">
+                    <span className="font-semibold text-[#173B2F]">Estimated total</span>
+                    <strong data-numeric className="text-xl text-[#355E3B]">
+                      {formatPrice(requestedTotal)}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="mt-6 grid gap-3">
+                  <button
+                    type="button"
+                    onClick={() => void submitCheckout()}
+                    disabled={checkoutBusy || submittedItems.length === 0 || hasUnavailableRequestedProducts}
+                    className="min-h-14 rounded-xl bg-[#355E3B] px-5 py-4 text-left text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <span className="block font-semibold">
+                      {checkoutBusy ? "Generating your bill..." : "Pay at counter"}
+                    </span>
+                    <span className="mt-1 block text-sm text-white/80">
+                      Generate your digital bill and pay at the assigned store counter.
+                    </span>
+                  </button>
+
+                  <div className="rounded-xl border border-[#B6A58A]/50 bg-white px-5 py-4 opacity-75">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-semibold text-[#173B2F]">Pay online</span>
+                      <span className="rounded-full bg-[#F5EBD2] px-3 py-1 text-xs font-semibold text-[#765F2D]">
+                        In development
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-gray-500">
+                      Online payment will be available in a future update.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setCheckoutStep("confirmation")}
+                  disabled={checkoutBusy}
+                  className="mt-5 min-h-11 w-full rounded-full border border-[#B6A58A] bg-white px-5 py-3 font-semibold text-[#173B2F] hover:bg-white/70 disabled:opacity-60"
+                >
+                  Back
+                </button>
               </div>
             ) : checkoutStep === "payment" ? (
               <div className="mx-auto max-w-2xl">
@@ -792,12 +871,21 @@ export default function CustomerCartPage() {
                   </h2>
 
                   <p className="mt-2 text-sm leading-6 text-gray-600">
-                    Your bill has been generated. Review the amount and
-                    choose how you would like to pay.
+                    Your digital bill is ready. Show this bill at your assigned counter and pay the amount there.
                   </p>
 
                   {checkoutBill && (
                     <div className="mt-5 rounded-xl border border-[#B6A58A]/50 bg-white p-5">
+                      <div className="mb-4 space-y-2 border-b border-[#EEE8DC] pb-4">
+                        {submittedItems.map((item) => (
+                          <div key={item.id} className="flex justify-between gap-4 text-sm">
+                            <span className="text-[#526157]">{item.products?.name || "Product"} × {item.quantity}</span>
+                            <span data-numeric className="font-medium text-[#173B2F]">
+                              {formatPrice(Number(item.products?.price || 0) * item.quantity)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
                       <p data-numeric className="text-sm text-gray-500">
                         Bill Number: #{checkoutBill.bill_number}
                       </p>
@@ -828,85 +916,20 @@ export default function CustomerCartPage() {
                     </div>
                   )}
 
-                  <p className="mt-7 text-sm font-semibold uppercase tracking-wider text-[#A68A45]">
-                    Payment options
-                  </p>
 
-                  <h3 className="mt-2 text-xl font-bold text-[#173B2F]">
-                    How would you like to pay?
-                  </h3>
-
-                  <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      aria-pressed={paymentChoice === "online"}
-                      onClick={() => setPaymentChoice("online")}
-                      className={`min-h-36 rounded-2xl border p-5 text-left transition ${
-                        paymentChoice === "online"
-                          ? "border-[#355E3B] bg-white ring-2 ring-[#355E3B]/20"
-                          : "border-[#B6A58A]/60 bg-white hover:border-[#355E3B]"
-                      }`}
-                    >
-                      <span className="block font-bold text-[#173B2F]">
-                        Pay Online
-                      </span>
-
-                      <span className="mt-2 block text-sm leading-6 text-gray-600">
-                        Pay using supported online payment methods.
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      aria-pressed={paymentChoice === "collection"}
-                      onClick={() => setPaymentChoice("collection")}
-                      className={`min-h-36 rounded-2xl border p-5 text-left transition ${
-                        paymentChoice === "collection"
-                          ? "border-[#355E3B] bg-white ring-2 ring-[#355E3B]/20"
-                          : "border-[#B6A58A]/60 bg-white hover:border-[#355E3B]"
-                      }`}
-                    >
-                      <span className="block font-bold text-[#173B2F]">
-                        Pay at Collection Counter
-                      </span>
-
-                      <span className="mt-2 block text-sm leading-6 text-gray-600">
-                        Pay at the counter when collecting your products.
-                      </span>
-                    </button>
-                  </div>
-
-                  {paymentChoice === "online" && (
-                    <div className="mt-5 space-y-3">
-                      <p className="rounded-xl border border-[#B6A58A]/60 bg-white p-4 text-sm leading-6 text-[#173B2F]">
-                        Pay securely using the payment methods available
-                        through Razorpay.
-                      </p>
-
-                      <button
-                        type="button"
-                        onClick={() => void startOnlinePayment()}
-                        disabled={paymentBusy || verificationPending || !checkoutBill}
-                        data-numeric
-                        className="pm-tabular-nums w-full rounded-full bg-[#355E3B] px-6 py-4 font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {verificationPending
-                          ? "Payment Confirmation Pending"
-                          : paymentBusy
-                            ? "Opening payment..."
-                            : `Pay ${checkoutBill ? formatPrice(checkoutBill.total_amount) : ""}`}
-                      </button>
-                    </div>
-                  )}
-
-                  {paymentChoice === "collection" && (
-                    <p
-                      role="status"
-                      className="mt-5 rounded-xl border border-[#B6A58A]/60 bg-white p-4 text-sm leading-6 text-[#173B2F]"
-                    >
-                      Payment-at-counter recording is not connected yet.
+                  <div className="mt-6 rounded-2xl border border-[#B6A58A]/60 bg-white p-5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#A68A45]">Payment method selected</p>
+                    <h3 className="mt-2 text-xl font-bold text-[#173B2F]">Pay at your assigned counter</h3>
+                    <p className="mt-2 text-sm leading-6 text-gray-600">
+                      Your bill is ready, but no payment has been taken online.
+                      Visit the counter shown in your customer dashboard. Store staff
+                      will confirm cash or UPI received and update your bill.
                     </p>
-                  )}
+                    <div className="mt-4 flex items-center justify-between rounded-xl bg-[#F7F5EE] p-4">
+                      <span className="text-sm font-medium text-[#173B2F]">Payment status</span>
+                      <span className="rounded-full bg-[#F5EBD2] px-3 py-1 text-xs font-semibold text-[#765F2D]">Pending at counter</span>
+                    </div>
+                  </div>
 
                   {paymentMessage && (
                     <p

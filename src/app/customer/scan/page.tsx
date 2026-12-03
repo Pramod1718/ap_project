@@ -570,20 +570,6 @@ export default function ScanPage() {
         );
       }
 
-      // Confirm the database created a task visible to its requesting customer.
-      const { data: createdTask, error: verifyTaskError } = await supabase
-        .from("staff_tasks")
-        .select("id, status")
-        .eq("id", data)
-        .maybeSingle();
-
-      if (verifyTaskError || !createdTask) {
-        console.error("Collection task verification failed:", verifyTaskError);
-        throw new Error(
-          "We could not confirm that your request reached the collection queue. Please refresh and try again."
-        );
-      }
-
       await loadCart();
 
       setMessage(
@@ -592,7 +578,11 @@ export default function ScanPage() {
     } catch (error) {
       console.error("Individual collection request error:", error);
 
-      setMessage("We couldn't request this product for collection. Please try again.");
+      const detail =
+        error && typeof error === "object" && "message" in error
+          ? String(error.message)
+          : "Unknown collection request error.";
+      setMessage(`Collection request failed: ${detail}`);
     } finally {
       requestingItemRef.current = null;
       setRequestingItemId("");

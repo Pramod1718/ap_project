@@ -7,6 +7,8 @@ import Link from "next/link";
 import { ProductImage } from "@/components/ui/product-image";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { createClient } from "@/lib/supabase/client";
+import CustomerOrderEventToasts from "@/components/ui/customer-order-event-toasts";
+import CustomerLatestBill from "@/components/ui/customer-latest-bill";
 import {
   CartSummarySkeleton,
   CartTotalsSkeleton,
@@ -15,7 +17,7 @@ import {
   OrderTrackingSkeleton,
 } from "@/components/ui/skeleton";
 
-type TaskStatus = "pending" | "accepted" | "collected" | "cancelled";
+type TaskStatus = "pending" | "accepted" | "verified" | "delivered" | "cancelled";
 type CollectionCounter = "Counter 1" | "Counter 2" | "Counter 3";
 type CustomerNotification = {
   id: string;
@@ -32,6 +34,8 @@ type CollectionTask = {
   requested_at: string;
   accepted_at: string | null;
   collected_at: string | null;
+  verified_at: string | null;
+  delivered_at: string | null;
   cart_items:
     | {
         quantity: number;
@@ -161,9 +165,9 @@ export default function CustomerDashboard() {
         .from("shopping_sessions")
         .select("id, session_code")
         .eq("customer_id", customerUserId)
-        .eq("status", "active")
+        .in("status", ["active", "completed"])
         .order("started_at", { ascending: false })
-        .limit(2);
+        .limit(1);
 
       if (!isLatestRequest()) return;
 
@@ -188,18 +192,6 @@ export default function CustomerDashboard() {
         return;
       }
 
-      if (sessions.length !== 1) {
-        setActiveSessionId("");
-        setActiveSessionCode("");
-        setCollectionTasks([]);
-        setCounterNotification("");
-        counterSnapshotRef.current.clear();
-        counterSnapshotSessionIdRef.current = "";
-        setTrackerState("error");
-        setTrackerError("Your active shopping session could not be identified uniquely.");
-        return;
-      }
-
       const session = sessions[0];
       if (counterSnapshotSessionIdRef.current !== session.id) {
         counterSnapshotRef.current.clear();
@@ -218,6 +210,8 @@ export default function CustomerDashboard() {
           requested_at,
           accepted_at,
           collected_at,
+          verified_at,
+          delivered_at,
           cart_items!inner (
             quantity,
             carts!inner (
@@ -231,7 +225,7 @@ export default function CustomerDashboard() {
         `)
         .eq("customer_id", customerUserId)
         .eq("cart_items.carts.shopping_session_id", session.id)
-        .in("status", ["pending", "accepted", "collected", "cancelled"])
+        .in("status", ["pending", "accepted", "verified", "delivered", "cancelled"])
         .order("requested_at", { ascending: false });
 
       if (!isLatestRequest()) return;
@@ -661,8 +655,11 @@ export default function CustomerDashboard() {
   const acceptedCount = collectionTasks.filter(
     (task) => task.status === "accepted"
   ).length;
-  const collectedCount = collectionTasks.filter(
-    (task) => task.status === "collected"
+  const verifiedCount = collectionTasks.filter(
+    (task) => task.status === "verified" || task.status === "delivered"
+  ).length;
+  const deliveredCount = collectionTasks.filter(
+    (task) => task.status === "delivered"
   ).length;
   const cancelledCount = collectionTasks.filter(
     (task) => task.status === "cancelled"
@@ -671,18 +668,16 @@ export default function CustomerDashboard() {
   const collectibleCount = totalCount - cancelledCount;
   const collectionProgress =
     collectibleCount > 0
-      ? Math.round((collectedCount / collectibleCount) * 100)
+      ? Math.round((deliveredCount / collectibleCount) * 100)
       : 0;
   const overallStatus =
     totalCount === 0
       ? "No requests"
       : cancelledCount === totalCount
         ? "Cancelled"
-        : collectedCount === collectibleCount && cancelledCount > 0
-          ? "No items outstanding"
-          : collectedCount === totalCount
-            ? "Collected"
-            : "In progress";
+        : deliveredCount === collectibleCount
+          ? "Completed"
+          : "In progress";
 
   function formatTimestamp(value: string | null) {
     if (!value) return null;
@@ -714,6 +709,7 @@ export default function CustomerDashboard() {
 
   return (
     <main className="pm-customer-shell">
+      <CustomerOrderEventToasts />
       <div className="pm-customer-main">
         <header className="pm-customer-topbar">
           <Link href="/customer/dashboard" className="pm-customer-mobile-brand">
@@ -839,6 +835,8 @@ export default function CustomerDashboard() {
               </span>
             </div>
           </section>
+
+          <CustomerLatestBill />
 
           {(sessionMessage || trackerError) && (
             <p
@@ -975,7 +973,7 @@ export default function CustomerDashboard() {
                 <>
                   <div className="pm-customer-progress-summary">
                     <span>
-                      {collectedCount} of {collectibleCount} items collected
+                      {deliveredCount} of {collectibleCount} items completed
                     </span>
                     <span>{collectionProgress}%</span>
                   </div>
@@ -992,7 +990,8 @@ export default function CustomerDashboard() {
                   <div className="pm-customer-status-counts">
                     <span>Pending <strong>{pendingCount}</strong></span>
                     <span>Accepted <strong>{acceptedCount}</strong></span>
-                    <span>Collected <strong>{collectedCount}</strong></span>
+                    <span>Verified <strong>{verifiedCount}</strong></span>
+                    <span>Completed <strong>{deliveredCount}</strong></span>
                     <span>Cancelled <strong>{cancelledCount}</strong></span>
                   </div>
                   {counterNotification && (
@@ -1013,8 +1012,11 @@ export default function CustomerDashboard() {
                         const statusLabel =
                           task.status === "accepted"
                             ? "Preparing"
-                            : task.status.charAt(0).toUpperCase() +
-                              task.status.slice(1);
+                            : task.status === "verified"
+                              ? "Verified"
+                              : task.status === "delivered"
+                                ? "Completed"
+                                : task.status.charAt(0).toUpperCase() + task.status.slice(1);
 
                         return (
                           <li key={task.id}>
@@ -1029,8 +1031,11 @@ export default function CustomerDashboard() {
                                 {task.accepted_at
                                   ? ` · Accepted ${formatTimestamp(task.accepted_at)}`
                                   : ""}
-                                {task.collected_at
-                                  ? ` · Collected ${formatTimestamp(task.collected_at)}`
+                                {task.verified_at
+                                  ? ` · Verified ${formatTimestamp(task.verified_at)}`
+                                  : ""}
+                                {task.delivered_at
+                                  ? ` · Completed ${formatTimestamp(task.delivered_at)}`
                                   : ""}
                               </span>
                             </div>

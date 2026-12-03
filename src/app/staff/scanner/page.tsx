@@ -9,6 +9,7 @@ import {
 } from "html5-qrcode";
 import { createClient } from "@/lib/supabase/client";
 import { StaffTaskListSkeleton } from "@/components/ui/skeleton";
+import { gsap } from "gsap";
 
 type StaffTask = {
   id: string;
@@ -39,6 +40,7 @@ export default function StaffScannerPage() {
   const processingRef = useRef(false);
   const lastScannedBarcodeRef = useRef<string | null>(null);
   const taskMatchedRef = useRef(false);
+  const resultPanelRef = useRef<HTMLDivElement | null>(null);
 
   const [tasks, setTasks] = useState<StaffTask[]>([]);
   const [selectedTask, setSelectedTask] = useState<StaffTask | null>(null);
@@ -54,6 +56,16 @@ export default function StaffScannerPage() {
   const [resultType, setResultType] = useState<
     "success" | "error" | "info" | ""
   >("");
+
+  useEffect(() => {
+    const panel = resultPanelRef.current;
+    if (!panel || !message) return;
+    gsap.fromTo(
+      panel,
+      { autoAlpha: 0, y: 18, scale: 0.96 },
+      { autoAlpha: 1, y: 0, scale: 1, duration: 0.48, ease: "back.out(1.6)", overwrite: true }
+    );
+  }, [message, resultType]);
 
   const stopScanner = useCallback(async () => {
     const scanner = scannerRef.current;
@@ -503,17 +515,26 @@ export default function StaffScannerPage() {
 
         {message && (
           <div
-            className={`mt-5 rounded-xl border p-4 font-semibold ${
+            ref={resultPanelRef}
+            role="status"
+            aria-live="polite"
+            className={`mt-5 flex items-center gap-4 rounded-2xl border p-5 shadow-sm ${
               resultType === "success"
-                ? "border-green-300 bg-green-50 text-green-800"
+                ? "border-[#A8C8A6] bg-[#EAF4E8] text-[#245A35]"
                 : resultType === "error"
-                  ? /\bmismatch\b/i.test(message)
-                    ? "border-red-800 bg-red-50 text-red-600"
-                    : "border-red-300 bg-red-50 text-red-800"
-                  : "border-blue-300 bg-blue-50 text-blue-800"
+                  ? "border-red-200 bg-red-50 text-red-800"
+                  : "border-blue-200 bg-blue-50 text-blue-800"
             }`}
           >
-            {message}
+            <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-2xl font-bold ${resultType === "success" ? "bg-[#D1E8CE]" : resultType === "error" ? "bg-red-100" : "bg-blue-100"}`}>
+              {resultType === "success" ? "✓" : resultType === "error" ? "!" : "…" }
+            </span>
+            <span>
+              <strong className="block text-base">
+                {resultType === "success" ? "Product verified" : resultType === "error" ? "Verification needs attention" : "Checking barcode"}
+              </strong>
+              <span className="mt-1 block text-sm font-medium leading-6">{message}</span>
+            </span>
           </div>
         )}
 
