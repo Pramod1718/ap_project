@@ -7,6 +7,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { StaffDashboardSkeleton } from "@/components/ui/skeleton";
+import { gsap } from "gsap";
 
 type TaskStatus = "pending" | "accepted" | "verified" | "delivered" | "cancelled";
 type CollectionCounter = "Counter 1" | "Counter 2" | "Counter 3";
@@ -86,6 +87,8 @@ export default function StaffDashboard() {
   const [focusedTaskId, setFocusedTaskId] = useState<string | null>(null);
   const [now, setNow] = useState(0);
   const taskStatusesRef = useRef(new Map<string, TaskStatus>());
+  const statusBadgeRefs = useRef(new Map<string, HTMLSpanElement>());
+  const statusAnimationSnapshotRef = useRef(new Map<string, TaskStatus>());
   const initializedTaskStatusesRef = useRef(false);
   const seenNotificationIdsRef = useRef(new Set<string>());
   const notificationTaskIdsRef = useRef(new Set<string>());
@@ -217,6 +220,23 @@ export default function StaffDashboard() {
 
     if (showLoading) setLoading(false);
   }, [router, supabase]);
+
+  useEffect(() => {
+    const previous = statusAnimationSnapshotRef.current;
+    tasks.forEach((task) => {
+      const oldStatus = previous.get(task.id);
+      if (oldStatus && oldStatus !== task.status) {
+        const badge = statusBadgeRefs.current.get(task.id);
+        if (badge) {
+          gsap.fromTo(badge,
+            { scale: 0.86, y: 5, autoAlpha: 0.55 },
+            { scale: 1, y: 0, autoAlpha: 1, duration: 0.42, ease: "back.out(1.8)", overwrite: true }
+          );
+        }
+      }
+      previous.set(task.id, task.status);
+    });
+  }, [tasks]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => setNow(Date.now()));
@@ -950,7 +970,7 @@ export default function StaffDashboard() {
                         <td data-numeric>{item?.quantity ?? "—"}</td>
                         <td className="pm-staff-location">Not recorded</td>
                         <td>
-                          <span className={`pm-staff-status is-${task.status}`}>
+                          <span ref={(node) => { if (node) statusBadgeRefs.current.set(task.id, node); else statusBadgeRefs.current.delete(task.id); }} className={`pm-staff-status is-${task.status}`}>
                             {task.status}
                           </span>
                         </td>
