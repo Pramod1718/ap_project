@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { trackPocketMartEvent } from "@/lib/analytics";
 import AuthPageShell, {
@@ -44,6 +44,7 @@ function EyeIcon({ hidden }: { hidden: boolean }) {
 }
 
 export default function CustomerAuthPanel() {
+  const router = useRouter();
   const pathname = usePathname();
   const [mode, setMode] = useState<AuthMode>(
     pathname === "/signup" ? "signup" : "login",
