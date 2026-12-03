@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ProductImage } from "@/components/ui/product-image";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { createClient } from "@/lib/supabase/client";
+import CustomerOrderEventToasts from "@/components/ui/customer-order-event-toasts";
 import {
   CartSummarySkeleton,
   CartTotalsSkeleton,
@@ -707,6 +708,7 @@ export default function CustomerDashboard() {
 
   return (
     <main className="pm-customer-shell">
+      <CustomerOrderEventToasts />
       <div className="pm-customer-main">
         <header className="pm-customer-topbar">
           <Link href="/customer/dashboard" className="pm-customer-mobile-brand">
