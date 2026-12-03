@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { StaffDashboardSkeleton } from "@/components/ui/skeleton";
 
-type TaskStatus = "pending" | "accepted" | "collected" | "cancelled";
+type TaskStatus = "pending" | "accepted" | "verified" | "delivered" | "cancelled";
 type CollectionCounter = "Counter 1" | "Counter 2" | "Counter 3";
 type CounterFeedback = { type: "success" | "error"; text: string };
 
@@ -21,6 +21,8 @@ type StaffTask = {
   requested_at: string;
   accepted_at: string | null;
   collected_at: string | null;
+  verified_at: string | null;
+  delivered_at: string | null;
   cart_items: {
     quantity: number;
     price_at_addition: number;
@@ -50,7 +52,8 @@ type StaffNotification = {
 const notificationStatuses = new Set<TaskStatus>([
   "pending",
   "accepted",
-  "collected",
+  "verified",
+  "delivered",
   "cancelled",
 ]);
 
@@ -146,6 +149,8 @@ export default function StaffDashboard() {
         requested_at,
         accepted_at,
         collected_at,
+        verified_at,
+        delivered_at,
         cart_items (
           quantity,
           price_at_addition,
@@ -156,7 +161,7 @@ export default function StaffDashboard() {
           )
         )
       `)
-      .in("status", ["pending", "accepted", "collected", "cancelled"])
+      .in("status", ["pending", "accepted", "verified", "delivered", "cancelled"])
       .order("requested_at", { ascending: false });
 
     if (taskError) {
@@ -388,7 +393,7 @@ export default function StaffDashboard() {
       const { data, error: statusError } = await supabase
         .from("staff_tasks")
         .select("id, status")
-        .in("status", ["pending", "accepted", "collected", "cancelled"]);
+        .in("status", ["pending", "accepted", "verified", "delivered", "cancelled"]);
 
       if (statusError) {
         console.error("Task notification status sync failed:", statusError);
@@ -597,6 +602,21 @@ export default function StaffDashboard() {
     setAcceptingId(null);
   }
 
+  async function markDelivered(taskId: string) {
+    setError("");
+    setMessage("");
+    const { data, error: deliveryError } = await supabase.rpc(
+      "mark_staff_task_delivered",
+      { p_task_id: taskId }
+    );
+    if (deliveryError || !data?.success) {
+      setError(deliveryError?.message || "Could not complete this product handover.");
+      return;
+    }
+    setMessage("Product handed over. This individual request is now completed.");
+    await loadDashboard(false);
+  }
+
   async function assignCounter(taskId: string) {
     const task = tasks.find((item) => item.id === taskId);
     const selectedCounter =
@@ -704,13 +724,13 @@ export default function StaffDashboard() {
   );
   const collectedToday = tasks.filter(
     (task) =>
-      task.status === "collected" &&
-      task.collected_at !== null &&
-      new Date(task.collected_at).getTime() >= dayStartTime
+      task.status === "verified" &&
+      task.verified_at !== null &&
+      new Date(task.verified_at).getTime() >= dayStartTime
   );
   const pendingTasks = tasks.filter((task) => task.status === "pending");
   const activeTasks = tasks.filter(
-    (task) => task.status === "pending" || task.status === "accepted"
+    (task) => task.status === "pending" || task.status === "accepted" || task.status === "verified"
   );
   const averageWaitMinutes =
     now > 0 && pendingTasks.length > 0
@@ -736,11 +756,11 @@ export default function StaffDashboard() {
   );
   const myTasks = tasks.filter(
     (task) =>
-      task.status === "accepted" &&
+      (task.status === "accepted" || task.status === "verified") &&
       (staffRole === "admin" || task.assigned_staff_id === staffId)
   );
   const closedTasks = tasks.filter(
-    (task) => task.status === "collected" || task.status === "cancelled"
+    (task) => task.status === "delivered" || task.status === "cancelled"
   );
   const queueTasks = [
     ...[...availableTasks, ...myTasks].sort(
@@ -758,7 +778,8 @@ export default function StaffDashboard() {
   function getNotificationTitle(notification: StaffNotification) {
     if (notification.status === "pending") return "New task assigned";
     if (notification.status === "accepted") return "Task accepted";
-    if (notification.status === "collected") return "Product collected";
+    if (notification.status === "verified") return "Product verified";
+    if (notification.status === "delivered") return "Product delivered";
     return "Task cancelled";
   }
 
@@ -850,7 +871,7 @@ export default function StaffDashboard() {
             <p>Requests received since store opening</p>
           </article>
           <article className="pm-staff-stat-card">
-            <span>Collected</span>
+            <span>Verified</span>
             <strong><AnimatedNumber value={collectedToday.length} /></strong>
             <p>Completed today</p>
           </article>
@@ -1019,12 +1040,25 @@ export default function StaffDashboard() {
                                 </span>
                               )}
                             </div>
+                          ) : task.status === "verified" && isAssignedToStaff ? (
+                            <div className="pm-staff-row-controls">
+                              <Link href="/staff/payments" className="pm-staff-row-secondary">
+                                Counter payment
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => void markDelivered(task.id)}
+                                className="pm-staff-row-action"
+                              >
+                                Mark delivered
+                              </button>
+                            </div>
                           ) : (
                             <span className="pm-staff-no-action">
                               {task.status === "accepted"
                                 ? "Assigned to another team member"
-                                : task.status === "collected"
-                                  ? "Verified and collected"
+                                : task.status === "delivered"
+                                  ? "Order completed"
                                   : "No action"}
                             </span>
                           )}
