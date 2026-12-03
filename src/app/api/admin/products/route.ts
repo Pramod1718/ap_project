@@ -28,7 +28,8 @@ function optionalNumber(value: unknown): number | null {
 
 async function authorizeAdmin() {
   const supabase = await createClient();
-  return requireAdminAuthorization(supabase);
+  const authorization = await requireAdminAuthorization(supabase);
+  return { supabase, authorization };
 }
 
 function hasSameOrigin(request: Request): boolean {
@@ -73,12 +74,31 @@ export async function POST(request: Request) {
   }
 
   try {
-    const authorization = await authorizeAdmin();
+    const { supabase, authorization } = await authorizeAdmin();
 
     if (!authorization.authorized) {
       return NextResponse.json(
         { error: "Admin authorization required." },
         { status: authorization.status }
+      );
+    }
+
+    const { data: withinRateLimit, error: rateLimitError } = await supabase.rpc(
+      "consume_admin_product_rate_limit"
+    );
+
+    if (rateLimitError) {
+      console.error("Product API rate-limit check failed:", rateLimitError.message);
+      return NextResponse.json(
+        { error: "Product service is temporarily unavailable." },
+        { status: 503 }
+      );
+    }
+
+    if (withinRateLimit !== true) {
+      return NextResponse.json(
+        { error: "Too many product changes. Try again in a minute." },
+        { status: 429, headers: { "Retry-After": "60" } }
       );
     }
 
@@ -215,12 +235,31 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const authorization = await authorizeAdmin();
+    const { supabase, authorization } = await authorizeAdmin();
 
     if (!authorization.authorized) {
       return NextResponse.json(
         { error: "Admin authorization required." },
         { status: authorization.status }
+      );
+    }
+
+    const { data: withinRateLimit, error: rateLimitError } = await supabase.rpc(
+      "consume_admin_product_rate_limit"
+    );
+
+    if (rateLimitError) {
+      console.error("Product API rate-limit check failed:", rateLimitError.message);
+      return NextResponse.json(
+        { error: "Product service is temporarily unavailable." },
+        { status: 503 }
+      );
+    }
+
+    if (withinRateLimit !== true) {
+      return NextResponse.json(
+        { error: "Too many product changes. Try again in a minute." },
+        { status: 429, headers: { "Retry-After": "60" } }
       );
     }
 
