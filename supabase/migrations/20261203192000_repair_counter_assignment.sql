@@ -33,7 +33,7 @@ begin
     raise exception 'Counter already assigned: %',v_existing_counter;
   end if;
   update public.staff_tasks st set collection_counter=p_counter from public.cart_items ci
-  where ci.id=st.cart_item_id and ci.cart_id=v_cart_id and st.collection_counter is null;
+  where ci.id=st.cart_item_id and ci.cart_id=v_cart_id and st.collection_counter is null and st.status<>'cancelled';
   return p_task_id;
 end;
 $function$;
