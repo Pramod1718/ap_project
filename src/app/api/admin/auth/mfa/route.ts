@@ -147,6 +147,25 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const { data: withinRateLimit, error: rateLimitError } = await supabase.rpc(
+    "consume_admin_mfa_rate_limit"
+  );
+
+  if (rateLimitError) {
+    console.error("Admin MFA rate-limit check failed:", rateLimitError.message);
+    return jsonResponse(
+      { error: "Authenticator verification is temporarily unavailable." },
+      503
+    );
+  }
+
+  if (withinRateLimit !== true) {
+    return NextResponse.json(
+      { error: "Too many authenticator requests. Try again in five minutes." },
+      { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": "300" } }
+    );
+  }
+
   const { data: factorData, error: factorError } =
     await supabase.auth.mfa.listFactors();
 
