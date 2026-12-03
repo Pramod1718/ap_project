@@ -79,9 +79,9 @@ export default function AuthPageShell({
       const welcome = root.querySelector(".pm-auth-welcomeContent");
       const form = root.querySelector(".pm-auth-formPanel:not([aria-hidden=\"true\"])");
       if (intro) gsap.fromTo(intro, { autoAlpha: 0, y: 22 }, { autoAlpha: 1, y: 0, duration: 0.62, ease: "power3.out" });
-      if (card) gsap.fromTo(card, { autoAlpha: 0, y: 28, scale: 0.985 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.78, delay: 0.08, ease: "power3.out" });
-      if (welcome) gsap.fromTo(welcome, { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.58, delay: 0.24, ease: "power2.out" });
-      if (form) gsap.fromTo(form, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.52, delay: 0.3, ease: "power2.out" });
+      if (card) gsap.fromTo(card, { autoAlpha: 0, y: 76, scale: 0.975, rotateX: 2 }, { autoAlpha: 1, y: 0, scale: 1, rotateX: 0, duration: 1.08, delay: 0.12, ease: "power4.out", clearProps: "transform" });
+      if (welcome) gsap.fromTo(welcome, { autoAlpha: 0, y: 28 }, { autoAlpha: 1, y: 0, duration: 0.82, delay: 0.42, ease: "power3.out" });
+      if (form) gsap.fromTo(form, { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.78, delay: 0.5, ease: "power3.out" });
       if (footer) gsap.fromTo(footer, { autoAlpha: 0, y: 10 }, { autoAlpha: 1, y: 0, duration: 0.48, delay: 0.32, ease: "power2.out" });
     });
     return () => media.revert();
