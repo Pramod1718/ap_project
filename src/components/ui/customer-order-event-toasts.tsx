@@ -35,11 +35,16 @@ export default function CustomerOrderEventToasts() {
         .limit(8);
       if (!active || error) return;
       const rows = (data || []) as OrderEvent[];
-      if (initial) rows.forEach((event) => knownIds.current.add(event.id));
-      else rows.forEach((event) => {
-        if (!knownIds.current.has(event.id)) knownIds.current.add(event.id);
+      if (initial) {
+        rows.forEach((event) => knownIds.current.add(event.id));
+        return;
+      }
+      const fresh = rows.filter((event) => {
+        if (knownIds.current.has(event.id)) return false;
+        knownIds.current.add(event.id);
+        return true;
       });
-      setEvents(rows);
+      if (fresh.length > 0) setEvents((current) => [...fresh, ...current].slice(0, 3));
     };
     void load(true);
     const interval = window.setInterval(() => void load(), 10000);
@@ -77,6 +82,16 @@ export default function CustomerOrderEventToasts() {
     });
   }, [events]);
 
+  useEffect(() => {
+    if (events.length === 0) return;
+    const timers = events.map((event) =>
+      window.setTimeout(() => {
+        setEvents((current) => current.filter((item) => item.id !== event.id));
+      }, 7000)
+    );
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [events]);
+
   if (events.length === 0) return null;
   return (
     <aside aria-label="Live order updates" aria-live="polite" className="pointer-events-none fixed right-4 top-4 z-[70] flex w-[min(92vw,360px)] flex-col gap-2">
@@ -90,13 +105,14 @@ export default function CustomerOrderEventToasts() {
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E5EFE3] font-bold text-[#355E3B]">
               {event.event_type === "delivered" ? "✓" : event.event_type === "verified" ? "✓" : "•"}
             </span>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <strong className="block text-sm text-[#173B2F]">{event.title}</strong>
               <p className="mt-1 text-xs leading-5 text-[#59665D]">{event.message}</p>
               <time className="mt-2 block text-[10px] text-[#8A918B]" dateTime={event.created_at}>
                 {new Date(event.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
               </time>
             </div>
+            <button type="button" aria-label="Dismiss update" onClick={() => setEvents((current) => current.filter((item) => item.id !== event.id))} className="shrink-0 text-xs text-[#7A817B]">×</button>
           </div>
         </div>
       ))}
