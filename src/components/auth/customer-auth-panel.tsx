@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { trackPocketMartEvent } from "@/lib/analytics";
 import AuthPageShell, {
@@ -44,7 +44,6 @@ function EyeIcon({ hidden }: { hidden: boolean }) {
 }
 
 export default function CustomerAuthPanel() {
-  const router = useRouter();
   const pathname = usePathname();
   const [mode, setMode] = useState<AuthMode>(
     pathname === "/signup" ? "signup" : "login",
@@ -90,7 +89,7 @@ export default function CustomerAuthPanel() {
     }
 
     setMode(nextMode);
-    router.push(nextMode === "signup" ? "/signup" : "/login");
+    window.history.pushState(null, "", nextMode === "signup" ? "/signup" : "/login");
   }
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
@@ -304,8 +303,8 @@ export default function CustomerAuthPanel() {
       }
       welcomeText={
         isSignup
-          ? "Create your account and enjoy a smarter in-store shopping experience."
-          : "Your shopping journey starts here. Scan, select and collect with PocketMart."
+          ? "A simpler way to shop in store. Browse at your own pace, scan the products you need, then request collection and pay at the counter. Your PocketMart account keeps your shopping journey organised from start to finish."
+          : "Your store, your pace. Pick the products you need, scan as you shop, and request collection when you are ready. Sign in to continue a smooth in-store experience, with payment completed at the counter."
       }
       footerText="Secure customer access · PocketMart · Scan. Select. Collect."
       signupMode={isSignup}
