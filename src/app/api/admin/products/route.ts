@@ -31,7 +31,47 @@ async function authorizeAdmin() {
   return requireAdminAuthorization(supabase);
 }
 
+function hasSameOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+
+  try {
+    return new URL(origin).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+}
+
+async function readJsonBody(
+  request: Request
+): Promise<
+  | { ok: true; value: unknown }
+  | { ok: false; status: 400 | 413 }
+> {
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > 16 * 1024) {
+    return { ok: false, status: 413 };
+  }
+
+  try {
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 16 * 1024) {
+      return { ok: false, status: 413 };
+    }
+    return { ok: true, value: JSON.parse(rawBody) as unknown };
+  } catch {
+    return { ok: false, status: 400 };
+  }
+}
+
 export async function POST(request: Request) {
+  if (!hasSameOrigin(request)) {
+    return NextResponse.json(
+      { error: "Request could not be verified." },
+      { status: 403 }
+    );
+  }
+
   try {
     const authorization = await authorizeAdmin();
 
@@ -42,7 +82,20 @@ export async function POST(request: Request) {
       );
     }
 
-    const body: unknown = await request.json();
+    const parsedBody = await readJsonBody(request);
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        {
+          error:
+            parsedBody.status === 413
+              ? "Request body is too large."
+              : "Invalid request body.",
+        },
+        { status: parsedBody.status }
+      );
+    }
+
+    const body = parsedBody.value;
 
     if (!isValidObject(body)) {
       return NextResponse.json(
@@ -122,9 +175,9 @@ export async function POST(request: Request) {
         {
           error: duplicateBarcode
             ? "This barcode already exists."
-            : error.message,
+            : "The product could not be saved. Check the server logs for details.",
         },
-        { status: 400 }
+        { status: duplicateBarcode ? 409 : 500 }
       );
     }
 
@@ -154,6 +207,13 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  if (!hasSameOrigin(request)) {
+    return NextResponse.json(
+      { error: "Request could not be verified." },
+      { status: 403 }
+    );
+  }
+
   try {
     const authorization = await authorizeAdmin();
 
@@ -164,7 +224,20 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const body: unknown = await request.json();
+    const parsedBody = await readJsonBody(request);
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        {
+          error:
+            parsedBody.status === 413
+              ? "Request body is too large."
+              : "Invalid request body.",
+        },
+        { status: parsedBody.status }
+      );
+    }
+
+    const body = parsedBody.value;
 
     if (!isValidObject(body)) {
       return NextResponse.json(
@@ -253,9 +326,9 @@ export async function PATCH(request: Request) {
         {
           error: duplicateBarcode
             ? "This barcode already exists."
-            : error.message,
+            : "The product could not be updated. Check the server logs for details.",
         },
-        { status: 400 }
+        { status: duplicateBarcode ? 409 : 500 }
       );
     }
 
