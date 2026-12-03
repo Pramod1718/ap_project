@@ -75,14 +75,19 @@ export default function AuthPageShell({
     media.add("(prefers-reduced-motion: no-preference)", () => {
       const intro = root.querySelector(".pm-auth-intro");
       const card = root.querySelector(".pm-auth-authCard");
+      const blade = root.querySelector(".pm-auth-blade");
       const footer = root.querySelector(".pm-auth-footer");
       const welcome = root.querySelector(".pm-auth-welcomeContent");
-      const form = root.querySelector(".pm-auth-formPanel:not([aria-hidden=\"true\"])");
-      if (intro) gsap.fromTo(intro, { autoAlpha: 0, y: 22 }, { autoAlpha: 1, y: 0, duration: 0.62, ease: "power3.out" });
-      if (card) gsap.fromTo(card, { autoAlpha: 0, y: 76, scale: 0.975, rotateX: 2 }, { autoAlpha: 1, y: 0, scale: 1, rotateX: 0, duration: 1.08, delay: 0.12, ease: "power4.out", clearProps: "transform" });
-      if (welcome) gsap.fromTo(welcome, { autoAlpha: 0, y: 28 }, { autoAlpha: 1, y: 0, duration: 0.82, delay: 0.42, ease: "power3.out" });
-      if (form) gsap.fromTo(form, { autoAlpha: 0, y: 30 }, { autoAlpha: 1, y: 0, duration: 0.78, delay: 0.5, ease: "power3.out" });
-      if (footer) gsap.fromTo(footer, { autoAlpha: 0, y: 10 }, { autoAlpha: 1, y: 0, duration: 0.48, delay: 0.32, ease: "power2.out" });
+      const form = root.querySelector(".pm-auth-formPanel:not([aria-hidden='true'])");
+      const timeline = gsap.timeline({ defaults: { ease: "power3.out" } });
+
+      if (intro) timeline.fromTo(intro, { autoAlpha: 0, y: 22 }, { autoAlpha: 1, y: 0, duration: 0.5 }, 0);
+      if (card) timeline.fromTo(card, { autoAlpha: 0, y: 104, scale: 0.965, rotateX: 3 }, { autoAlpha: 1, y: 0, scale: 1, rotateX: 0, duration: 1.05, clearProps: "transform" }, 0.08);
+      if (blade) timeline.fromTo(blade, { clipPath: "polygon(0 0, 0 0, 0 100%, 0 100%)" }, { clipPath: "polygon(0 0, 100% 0, 100% 100%, 18% 100%)", duration: 0.9, ease: "power2.inOut" }, 0.48);
+      if (welcome) timeline.fromTo(welcome, { autoAlpha: 0, y: 34 }, { autoAlpha: 1, y: 0, duration: 0.72 }, 0.58);
+      if (form) timeline.fromTo(form, { autoAlpha: 0, y: 42 }, { autoAlpha: 1, y: 0, duration: 0.72 }, 0.68);
+      if (footer) timeline.fromTo(footer, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.42 }, 0.9);
+      return () => timeline.kill();
     });
     return () => media.revert();
   }, []);
