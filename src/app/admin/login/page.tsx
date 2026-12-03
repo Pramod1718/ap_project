@@ -399,6 +399,7 @@ export default function AdminLoginPage() {
       }
       welcomeText="Manage your supermarket operations with complete control and visibility."
       footerText="Administrator access requires password verification and a verified authenticator."
+      customerMode
     >
       <section
         className="pm-auth-formPanel pm-auth-loginPanel"

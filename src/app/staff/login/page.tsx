@@ -131,6 +131,7 @@ export default function StaffLoginPage() {
       }
       welcomeText="Manage shopping requests, collect products and help customers enjoy a smarter shopping experience."
       footerText="Secure access for authorised PocketMart staff."
+      customerMode
     >
       <section
         className="pm-auth-formPanel pm-auth-loginPanel"
