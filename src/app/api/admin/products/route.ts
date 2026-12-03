@@ -28,12 +28,53 @@ function optionalNumber(value: unknown): number | null {
 
 async function authorizeAdmin() {
   const supabase = await createClient();
-  return requireAdminAuthorization(supabase);
+  const authorization = await requireAdminAuthorization(supabase);
+  return { supabase, authorization };
+}
+
+function hasSameOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+
+  try {
+    return new URL(origin).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+}
+
+async function readJsonBody(
+  request: Request
+): Promise<
+  | { ok: true; value: unknown }
+  | { ok: false; status: 400 | 413 }
+> {
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > 16 * 1024) {
+    return { ok: false, status: 413 };
+  }
+
+  try {
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 16 * 1024) {
+      return { ok: false, status: 413 };
+    }
+    return { ok: true, value: JSON.parse(rawBody) as unknown };
+  } catch {
+    return { ok: false, status: 400 };
+  }
 }
 
 export async function POST(request: Request) {
+  if (!hasSameOrigin(request)) {
+    return NextResponse.json(
+      { error: "Request could not be verified." },
+      { status: 403 }
+    );
+  }
+
   try {
-    const authorization = await authorizeAdmin();
+    const { supabase, authorization } = await authorizeAdmin();
 
     if (!authorization.authorized) {
       return NextResponse.json(
@@ -42,7 +83,39 @@ export async function POST(request: Request) {
       );
     }
 
-    const body: unknown = await request.json();
+    const { data: withinRateLimit, error: rateLimitError } = await supabase.rpc(
+      "consume_admin_product_rate_limit"
+    );
+
+    if (rateLimitError) {
+      console.error("Product API rate-limit check failed:", rateLimitError.message);
+      return NextResponse.json(
+        { error: "Product service is temporarily unavailable." },
+        { status: 503 }
+      );
+    }
+
+    if (withinRateLimit !== true) {
+      return NextResponse.json(
+        { error: "Too many product changes. Try again in a minute." },
+        { status: 429, headers: { "Retry-After": "60" } }
+      );
+    }
+
+    const parsedBody = await readJsonBody(request);
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        {
+          error:
+            parsedBody.status === 413
+              ? "Request body is too large."
+              : "Invalid request body.",
+        },
+        { status: parsedBody.status }
+      );
+    }
+
+    const body = parsedBody.value;
 
     if (!isValidObject(body)) {
       return NextResponse.json(
@@ -122,9 +195,9 @@ export async function POST(request: Request) {
         {
           error: duplicateBarcode
             ? "This barcode already exists."
-            : error.message,
+            : "The product could not be saved. Check the server logs for details.",
         },
-        { status: 400 }
+        { status: duplicateBarcode ? 409 : 500 }
       );
     }
 
@@ -154,8 +227,15 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  if (!hasSameOrigin(request)) {
+    return NextResponse.json(
+      { error: "Request could not be verified." },
+      { status: 403 }
+    );
+  }
+
   try {
-    const authorization = await authorizeAdmin();
+    const { supabase, authorization } = await authorizeAdmin();
 
     if (!authorization.authorized) {
       return NextResponse.json(
@@ -164,7 +244,39 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const body: unknown = await request.json();
+    const { data: withinRateLimit, error: rateLimitError } = await supabase.rpc(
+      "consume_admin_product_rate_limit"
+    );
+
+    if (rateLimitError) {
+      console.error("Product API rate-limit check failed:", rateLimitError.message);
+      return NextResponse.json(
+        { error: "Product service is temporarily unavailable." },
+        { status: 503 }
+      );
+    }
+
+    if (withinRateLimit !== true) {
+      return NextResponse.json(
+        { error: "Too many product changes. Try again in a minute." },
+        { status: 429, headers: { "Retry-After": "60" } }
+      );
+    }
+
+    const parsedBody = await readJsonBody(request);
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        {
+          error:
+            parsedBody.status === 413
+              ? "Request body is too large."
+              : "Invalid request body.",
+        },
+        { status: parsedBody.status }
+      );
+    }
+
+    const body = parsedBody.value;
 
     if (!isValidObject(body)) {
       return NextResponse.json(
@@ -253,9 +365,9 @@ export async function PATCH(request: Request) {
         {
           error: duplicateBarcode
             ? "This barcode already exists."
-            : error.message,
+            : "The product could not be updated. Check the server logs for details.",
         },
-        { status: 400 }
+        { status: duplicateBarcode ? 409 : 500 }
       );
     }
 

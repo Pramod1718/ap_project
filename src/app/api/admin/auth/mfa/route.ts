@@ -124,10 +124,19 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > 8 * 1024) {
+    return jsonResponse({ error: "Request body is too large." }, 413);
+  }
+
   let requestBody: unknown;
 
   try {
-    requestBody = await request.json();
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 8 * 1024) {
+      return jsonResponse({ error: "Request body is too large." }, 413);
+    }
+    requestBody = JSON.parse(rawBody) as unknown;
   } catch {
     return jsonResponse({ error: "Invalid request." }, 400);
   }
@@ -144,6 +153,25 @@ export async function POST(request: NextRequest) {
     return jsonResponse(
       { error: "Administrator access could not be verified." },
       403
+    );
+  }
+
+  const { data: withinRateLimit, error: rateLimitError } = await supabase.rpc(
+    "consume_admin_mfa_rate_limit"
+  );
+
+  if (rateLimitError) {
+    console.error("Admin MFA rate-limit check failed:", rateLimitError.message);
+    return jsonResponse(
+      { error: "Authenticator verification is temporarily unavailable." },
+      503
+    );
+  }
+
+  if (withinRateLimit !== true) {
+    return NextResponse.json(
+      { error: "Too many authenticator requests. Try again in five minutes." },
+      { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": "300" } }
     );
   }
 
