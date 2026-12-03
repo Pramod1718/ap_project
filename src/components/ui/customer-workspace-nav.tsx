@@ -121,7 +121,7 @@ export default function CustomerWorkspaceNav() {
       </button>
     </div>
     <button ref={menuBackdropRef} type="button" className="pm-workspace-backdrop" onClick={() => setMenuOpen(false)} aria-label="Close navigation" tabIndex={menuOpen ? 0 : -1}/>
-    <aside ref={menuRef} className="pm-workspace-panel pm-workspace-menu" aria-label="Customer navigation" aria-hidden={!menuOpen}>
+    <aside ref={menuRef} className="pm-workspace-panel pm-workspace-menu" aria-label="Customer navigation" aria-hidden={!menuOpen} inert={!menuOpen}>
       <div className="pm-workspace-panel-head"><div className="pm-workspace-brand"><span className="pm-workspace-logo">P</span><span><strong>PocketMart</strong><small>Scan. Select. Collect.</small></span></div><button type="button" className="pm-workspace-close" onClick={() => setMenuOpen(false)} aria-label="Close navigation">×</button></div>
       <div className="pm-workspace-user"><span className="pm-workspace-avatar">{displayName.slice(0,1).toUpperCase()}</span><span><strong>{displayName}</strong><small>Customer account</small></span></div>
       <p className="pm-workspace-section-label">YOUR STORE</p>
@@ -132,7 +132,7 @@ export default function CustomerWorkspaceNav() {
       <div className="pm-workspace-menu-bottom"><button type="button" className="pm-workspace-logout" onClick={() => void logout()} disabled={signingOut}>{signingOut ? "Signing out…" : "Log out"}</button><small>POCKETMART · IN-STORE</small></div>
     </aside>
     <button ref={cartBackdropRef} type="button" className="pm-workspace-backdrop" onClick={() => setCartOpen(false)} aria-label="Close cart" tabIndex={cartOpen ? 0 : -1}/>
-    <aside ref={cartRef} className="pm-workspace-panel pm-workspace-cart" aria-label="Shopping cart" aria-hidden={!cartOpen}>
+    <aside ref={cartRef} className="pm-workspace-panel pm-workspace-cart" aria-label="Shopping cart" aria-hidden={!cartOpen} inert={!cartOpen}>
       <div className="pm-workspace-panel-head"><div><p className="pm-workspace-section-label">YOUR SELECTION</p><h2>Your cart <span>{itemCount}</span></h2></div><button type="button" className="pm-workspace-close" onClick={() => setCartOpen(false)} aria-label="Close cart">×</button></div>
       {cartLoading ? <div className="pm-workspace-cart-state">Loading your cart…</div> : cartError ? <div className="pm-workspace-cart-state is-error">{cartError}</div> : cartRows.length === 0 ? <div className="pm-workspace-cart-state"><strong>Your cart is empty</strong><span>Scan products in-store to add them here.</span><Link href="/customer/scan" onClick={() => setCartOpen(false)}>Scan products</Link></div> : <div className="pm-workspace-cart-list">{cartRows.map((row) => { const product = productOf(row); return <div key={row.id} className="pm-workspace-cart-item"><div className="pm-workspace-cart-thumb">{product?.image_url ? <img src={product.image_url} alt=""/> : <span>{product?.name?.slice(0,1) ?? "P"}</span>}</div><div className="pm-workspace-cart-info"><strong>{product?.name ?? "Product"}</strong><small>Qty {row.quantity} · {row.status === "submitted" ? "Requested for collection" : "In cart"}</small></div><b>{money(Number(product?.price ?? 0) * row.quantity)}</b></div>; })}</div>}
       <div className="pm-workspace-cart-footer"><div><span>Estimated total</span><strong>{money(total)}</strong></div><Link href="/customer/cart" onClick={() => setCartOpen(false)}>View full cart <span>→</span></Link><small>Final bill is generated after staff verification and checkout confirmation.</small></div>
