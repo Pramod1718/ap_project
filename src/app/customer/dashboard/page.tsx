@@ -8,6 +8,7 @@ import { ProductImage } from "@/components/ui/product-image";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { createClient } from "@/lib/supabase/client";
 import CustomerOrderEventToasts from "@/components/ui/customer-order-event-toasts";
+import CustomerLatestBill from "@/components/ui/customer-latest-bill";
 import {
   CartSummarySkeleton,
   CartTotalsSkeleton,
@@ -834,6 +835,8 @@ export default function CustomerDashboard() {
               </span>
             </div>
           </section>
+
+          <CustomerLatestBill />
 
           {(sessionMessage || trackerError) && (
             <p
