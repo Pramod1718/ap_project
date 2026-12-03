@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { createClient } from "@/lib/supabase/client";
+import { downloadReceiptPdf } from "@/lib/receipt-pdf";
 
 type BillItem = {
   id: string;
@@ -121,6 +122,16 @@ export default function CustomerLatestBill() {
         <div className="flex justify-between pt-2 text-base font-bold text-[#173B2F]"><span>Total</span><span>{currency(bill.total_amount)}</span></div>
         {paid && <p className="pt-2 text-xs text-[#47714C]">Payment recorded as {payment?.payment_method === "upi" ? "UPI at counter" : "cash at counter"}{payment?.paid_at ? " · " + new Date(payment.paid_at).toLocaleString("en-IN") : ""}.</p>}
         {!paid && <p className="pt-2 text-xs leading-5 text-[#7A817B]">Show this bill at your assigned collection counter. Staff will record payment after receiving it.</p>}
+      </div>
+      <div className="mt-5 border-t border-[#EEE8DC] pt-4">
+        <button
+          type="button"
+          onClick={() => downloadReceiptPdf(bill, items, payment)}
+          className="min-h-11 w-full rounded-full bg-[#355E3B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#173B2F]"
+        >
+          Download receipt PDF
+        </button>
+        <p className="mt-2 text-center text-xs text-[#778178]">A copy of this receipt is available here in your dashboard.</p>
       </div>
     </section>
   );
