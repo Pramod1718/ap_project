@@ -83,7 +83,7 @@ export default function AuthPageShell({
 
       if (intro) timeline.fromTo(intro, { autoAlpha: 0, y: 22 }, { autoAlpha: 1, y: 0, duration: 0.5 }, 0);
       if (card) timeline.fromTo(card, { autoAlpha: 0, y: 104, scale: 0.965, rotateX: 3 }, { autoAlpha: 1, y: 0, scale: 1, rotateX: 0, duration: 1.05, clearProps: "transform" }, 0.08);
-      if (blade) timeline.fromTo(blade, { clipPath: "polygon(0 0, 0 0, 0 100%, 0 100%)" }, { clipPath: "polygon(0 0, 100% 0, 100% 100%, 18% 100%)", duration: 0.9, ease: "power2.inOut" }, 0.48);
+      if (blade) timeline.fromTo(blade, { scaleX: 0, transformOrigin: "left center" }, { scaleX: 1, duration: 0.9, ease: "power2.inOut", clearProps: "transform" }, 0.48);
       if (welcome) timeline.fromTo(welcome, { autoAlpha: 0, y: 34 }, { autoAlpha: 1, y: 0, duration: 0.72 }, 0.58);
       if (form) timeline.fromTo(form, { autoAlpha: 0, y: 42 }, { autoAlpha: 1, y: 0, duration: 0.72 }, 0.68);
       if (footer) timeline.fromTo(footer, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.42 }, 0.9);
