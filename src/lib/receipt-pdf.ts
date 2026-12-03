@@ -23,20 +23,23 @@ type ReceiptPayment = {
   paid_at: string | null;
 } | null;
 
-const money = (value: number | string) =>
-  `Rs. ${Number(value).toFixed(2)}`;
+const money = (value: number | string) => \`Rs. \${Number(value).toFixed(2)}\`;
 
 const safeText = (value: string) =>
-  value.normalize("NFKD").replace(/[^\\x20-\\x7E]/g, "").replace(/\\\\/g, "\\\\\\\\").replace(/\\(/g, "\\\\(").replace(/\\)/g, "\\\\)");
+  value.normalize("NFKD")
+    .replace(/[^ -~]/g, "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\(/g, "\\(")
+    .replace(/\)/g, "\\)");
 
 function buildPage(lines: string[]) {
   const commands = ["BT", "/F1 10 Tf", "48 790 Td", "14 TL"];
   lines.forEach((line, index) => {
     if (index > 0) commands.push("T*");
-    commands.push(`(${safeText(line)}) Tj`);
+    commands.push(\`(\${safeText(line)}) Tj\`);
   });
   commands.push("ET");
-  return commands.join("\\n");
+  return commands.join("\n");
 }
 
 export function downloadReceiptPdf(
@@ -50,22 +53,22 @@ export function downloadReceiptPdf(
     "SCAN. SELECT. COLLECT.",
     "CASH RECEIPT",
     "-----------------------------------------------",
-    `Bill number: #${bill.bill_number}`,
-    `Date: ${new Date(bill.created_at).toLocaleString("en-IN")}`,
+    \`Bill number: #\${bill.bill_number}\`,
+    \`Date: \${new Date(bill.created_at).toLocaleString("en-IN")}\`,
     "Customer: PocketMart customer",
     "-----------------------------------------------",
     "ITEMS",
     ...items.map((item) =>
-      `${item.product_name} x ${item.quantity}  ${money(item.line_total)}`
+      \`\${item.product_name} x \${item.quantity}  \${money(item.line_total)}\`
     ),
     "-----------------------------------------------",
-    `Subtotal: ${money(bill.subtotal)}`,
-    `GST: ${money(bill.gst_total)}`,
-    `TOTAL: ${money(bill.total_amount)}`,
+    \`Subtotal: \${money(bill.subtotal)}\`,
+    \`GST: \${money(bill.gst_total)}\`,
+    \`TOTAL: \${money(bill.total_amount)}\`,
     "-----------------------------------------------",
-    `Payment: ${paid ? (payment?.payment_method === "upi" ? "UPI at counter" : "Cash at counter") : "Pending at counter"}`,
-    `Status: ${paid ? "PAID" : bill.status.toUpperCase()}`,
-    ...(paid && payment?.paid_at ? [`Paid at: ${new Date(payment.paid_at).toLocaleString("en-IN")}`] : []),
+    \`Payment: \${paid ? (payment?.payment_method === "upi" ? "UPI at counter" : "Cash at counter") : "Pending at counter"}\`,
+    \`Status: \${paid ? "PAID" : bill.status.toUpperCase()}\`,
+    ...(paid && payment?.paid_at ? [\`Paid at: \${new Date(payment.paid_at).toLocaleString("en-IN")}\`] : []),
     "",
     "Thank you for shopping with PocketMart.",
     "Please retain this receipt for your records.",
@@ -78,7 +81,7 @@ export function downloadReceiptPdf(
 
   const objects: string[] = [
     "<< /Type /Catalog /Pages 2 0 R >>",
-    `<< /Type /Pages /Kids [${pageLines.map((_, index) => `${4 + index * 2} 0 R`).join(" ")}] /Count ${pageLines.length} >>`,
+    \`<< /Type /Pages /Kids [\${pageLines.map((_, index) => \`\${4 + index * 2} 0 R\`).join(" ")}] /Count \${pageLines.length} >>\`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>",
   ];
 
@@ -86,28 +89,28 @@ export function downloadReceiptPdf(
     const pageId = 4 + index * 2;
     const contentId = pageId + 1;
     const stream = buildPage(page);
-    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contentId} 0 R >>`);
-    objects.push(`<< /Length ${new TextEncoder().encode(stream).length} >>\\nstream\\n${stream}\\nendstream`);
+    objects.push(\`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents \${contentId} 0 R >>\`);
+    objects.push(\`<< /Length \${new TextEncoder().encode(stream).length} >>\nstream\n\${stream}\nendstream\`);
   });
 
-  let pdf = "%PDF-1.4\\n";
+  let pdf = "%PDF-1.4\n";
   const offsets = [0];
   objects.forEach((object, index) => {
     offsets.push(new TextEncoder().encode(pdf).length);
-    pdf += `${index + 1} 0 obj\\n${object}\\nendobj\\n`;
+    pdf += \`\${index + 1} 0 obj\n\${object}\nendobj\n\`;
   });
   const xrefOffset = new TextEncoder().encode(pdf).length;
-  pdf += `xref\\n0 ${objects.length + 1}\\n0000000000 65535 f \\n`;
+  pdf += \`xref\n0 \${objects.length + 1}\n0000000000 65535 f \n\`;
   offsets.slice(1).forEach((offset) => {
-    pdf += `${String(offset).padStart(10, "0")} 00000 n \\n`;
+    pdf += \`\${String(offset).padStart(10, "0")} 00000 n \n\`;
   });
-  pdf += `trailer\\n<< /Size ${objects.length + 1} /Root 1 0 R >>\\nstartxref\\n${xrefOffset}\\n%%EOF`;
+  pdf += \`trailer\n<< /Size \${objects.length + 1} /Root 1 0 R >>\nstartxref\n\${xrefOffset}\n%%EOF\`;
 
   const blob = new Blob([pdf], { type: "application/pdf" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = `PocketMart-Receipt-${bill.bill_number}.pdf`;
+  anchor.download = \`PocketMart-Receipt-\${bill.bill_number}.pdf\`;
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
