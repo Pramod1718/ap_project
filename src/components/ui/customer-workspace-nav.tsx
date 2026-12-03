@@ -112,9 +112,9 @@ export default function CustomerWorkspaceNav() {
 
   return <>
     <div className="pm-workspace-controls">
-      <button type="button" className="pm-workspace-trigger" onClick={() => { setCartOpen(false); setMenuOpen(true); }} aria-label="Open navigation menu" aria-expanded={menuOpen}>
+      {!menuOpen && <button type="button" className="pm-workspace-trigger" onClick={() => { setCartOpen(false); setMenuOpen(true); }} aria-label="Open navigation menu" aria-expanded={false}>
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-      </button>
+      </button>}
       <button type="button" className="pm-workspace-trigger pm-workspace-cart-trigger" onClick={() => { setMenuOpen(false); setCartOpen(true); }} aria-label={`Open cart, ${itemCount} items`} aria-expanded={cartOpen}>
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 1.9-1.4L22 8H6"/><circle cx="10" cy="20" r="1.2"/><circle cx="18" cy="20" r="1.2"/></svg>
         {itemCount > 0 && <span className="pm-workspace-count">{itemCount > 99 ? "99+" : itemCount}</span>}
@@ -122,7 +122,12 @@ export default function CustomerWorkspaceNav() {
     </div>
     <button ref={menuBackdropRef} type="button" className="pm-workspace-backdrop" onClick={() => setMenuOpen(false)} aria-label="Close navigation" tabIndex={menuOpen ? 0 : -1}/>
     <aside ref={menuRef} className="pm-workspace-panel pm-workspace-menu" aria-label="Customer navigation" aria-hidden={!menuOpen} inert={!menuOpen}>
-      <div className="pm-workspace-panel-head"><div className="pm-workspace-brand"><span className="pm-workspace-logo">P</span><span><strong>PocketMart</strong><small>Scan. Select. Collect.</small></span></div><button type="button" className="pm-workspace-close" onClick={() => setMenuOpen(false)} aria-label="Close navigation">×</button></div>
+      <div className="pm-workspace-panel-head pm-workspace-menu-head">
+        <button type="button" className="pm-workspace-trigger pm-workspace-menu-toggle" onClick={() => setMenuOpen(false)} aria-label="Close navigation" aria-expanded="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M5 5L19 19M19 5L5 19"/></svg>
+        </button>
+        <div className="pm-workspace-brand"><span className="pm-workspace-logo">P</span><span><strong>PocketMart</strong><small>Scan. Select. Collect.</small></span></div>
+      </div>
       <div className="pm-workspace-user"><span className="pm-workspace-avatar">{displayName.slice(0,1).toUpperCase()}</span><span><strong>{displayName}</strong><small>Customer account</small></span></div>
       <p className="pm-workspace-section-label">YOUR STORE</p>
       <nav className="pm-workspace-links">{links.map((item) => {
