@@ -56,7 +56,11 @@ export default function StaffPaymentsPage() {
     setLoading(false);
   }, [router]);
 
-  useEffect(() => { void loadQueue(); }, [loadQueue]);
+  useEffect(() => {
+    void loadQueue();
+    const interval = window.setInterval(() => void loadQueue(), 10000);
+    return () => window.clearInterval(interval);
+  }, [loadQueue]);
 
   async function confirmPayment(bill: PaymentBill) {
     if (savingId) return;
@@ -84,7 +88,7 @@ export default function StaffPaymentsPage() {
   return (
     <main className="min-h-screen bg-[#F7F5EE] px-4 py-8 text-[#173B2F] sm:px-6">
       <div className="mx-auto max-w-5xl">
-        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <header data-gsap-dashboard className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#A68A45]">Staff operations</p>
             <h1 className="mt-2 text-3xl font-bold">Counter payments</h1>
@@ -110,7 +114,7 @@ export default function StaffPaymentsPage() {
         ) : (
           <div className="space-y-4">
             {bills.map((bill) => (
-              <article key={bill.bill_id} className="rounded-2xl border border-[#D9D1C1] bg-white p-5 shadow-sm sm:p-6">
+              <article data-gsap-dashboard key={bill.bill_id} className="rounded-2xl border border-[#D9D1C1] bg-white p-5 shadow-sm sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-wider text-[#A68A45]">Bill #{bill.bill_number}</p>
