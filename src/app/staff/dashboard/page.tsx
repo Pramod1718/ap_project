@@ -1041,7 +1041,7 @@ export default function StaffDashboard() {
                               >
                                 {assigningCounterTaskId === task.id
                                   ? "Saving..."
-                                  : "Save counter"}
+                                  : "Assign counter"}
                               </button>
                               {counterFeedback[task.id]?.text && (
                                 <span
