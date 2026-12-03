@@ -7,8 +7,16 @@ export async function POST(request: Request) {
   try {
     const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
     const signature = request.headers.get("x-razorpay-signature");
+    const contentLength = Number(request.headers.get("content-length") ?? 0);
 
-    if (!webhookSecret || !signature) {
+    if (contentLength > 64 * 1024) {
+      return NextResponse.json(
+        { error: "Webhook payload is too large." },
+        { status: 413 }
+      );
+    }
+
+    if (!webhookSecret || !signature || !/^[a-f0-9]{64}$/i.test(signature)) {
       return NextResponse.json(
         { error: "Webhook authentication failed." },
         { status: 401 }
@@ -16,6 +24,13 @@ export async function POST(request: Request) {
     }
 
     const rawBody = await request.text();
+
+    if (new TextEncoder().encode(rawBody).byteLength > 64 * 1024) {
+      return NextResponse.json(
+        { error: "Webhook payload is too large." },
+        { status: 413 }
+      );
+    }
 
     const expectedSignature = crypto
       .createHmac("sha256", webhookSecret)
@@ -35,20 +50,56 @@ export async function POST(request: Request) {
       );
     }
 
-    const event = JSON.parse(rawBody);
+    let event: unknown;
+    try {
+      event = JSON.parse(rawBody) as unknown;
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid webhook payload." },
+        { status: 400 }
+      );
+    }
 
     if (
-      event.event !== "payment.captured" &&
-      event.event !== "payment.failed"
+      typeof event !== "object" ||
+      event === null ||
+      Array.isArray(event)
+    ) {
+      return NextResponse.json(
+        { error: "Invalid webhook payload." },
+        { status: 400 }
+      );
+    }
+
+    const webhookEvent = event as {
+      event?: unknown;
+      payload?: {
+        payment?: {
+          entity?: {
+            id?: unknown;
+            order_id?: unknown;
+            status?: unknown;
+            amount?: unknown;
+            currency?: unknown;
+            method?: unknown;
+          };
+        };
+      };
+    };
+
+    if (
+      webhookEvent.event !== "payment.captured" &&
+      webhookEvent.event !== "payment.failed"
     ) {
       return NextResponse.json({ received: true });
     }
 
-    const paymentData = event.payload?.payment?.entity;
+    const paymentData = webhookEvent.payload?.payment?.entity;
 
     if (
-      !paymentData?.id ||
-      !paymentData?.order_id ||
+      typeof paymentData?.id !== "string" ||
+      typeof paymentData?.order_id !== "string" ||
+      typeof paymentData?.status !== "string" ||
       !["captured", "failed"].includes(paymentData.status)
     ) {
       return NextResponse.json(
@@ -76,7 +127,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (event.event === "payment.failed") {
+    if (webhookEvent.event === "payment.failed") {
       return NextResponse.json({ received: true });
     }
 
