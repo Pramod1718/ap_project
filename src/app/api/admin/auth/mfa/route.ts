@@ -124,10 +124,19 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > 8 * 1024) {
+    return jsonResponse({ error: "Request body is too large." }, 413);
+  }
+
   let requestBody: unknown;
 
   try {
-    requestBody = await request.json();
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 8 * 1024) {
+      return jsonResponse({ error: "Request body is too large." }, 413);
+    }
+    requestBody = JSON.parse(rawBody) as unknown;
   } catch {
     return jsonResponse({ error: "Invalid request." }, 400);
   }
