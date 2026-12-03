@@ -72,13 +72,14 @@ export default function AuthPageShell({
     const root = pageRef.current;
     if (!root) return;
     const media = gsap.matchMedia();
-    media.add("(prefers-reduced-motion: no-preference)", () => {
+
+    media.add("(min-width: 701px) and (prefers-reduced-motion: no-preference)", () => {
       const intro = root.querySelector(".pm-auth-intro");
       const card = root.querySelector(".pm-auth-authCard");
       const blade = root.querySelector(".pm-auth-blade");
-      const footer = root.querySelector(".pm-auth-footer");
       const welcome = root.querySelector(".pm-auth-welcomeContent");
       const form = root.querySelector(".pm-auth-formPanel:not([aria-hidden='true'])");
+      const footer = root.querySelector(".pm-auth-footer");
       const timeline = gsap.timeline({ defaults: { ease: "power3.out" } });
 
       if (intro) timeline.fromTo(intro, { autoAlpha: 0, y: 22 }, { autoAlpha: 1, y: 0, duration: 0.5 }, 0);
@@ -89,6 +90,25 @@ export default function AuthPageShell({
       if (footer) timeline.fromTo(footer, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.42 }, 0.9);
       return () => timeline.kill();
     });
+
+    media.add("(max-width: 700px) and (prefers-reduced-motion: no-preference)", () => {
+      const intro = root.querySelector(".pm-auth-intro");
+      const card = root.querySelector(".pm-auth-authCard");
+      const blade = root.querySelector(".pm-auth-blade");
+      const welcome = root.querySelector(".pm-auth-welcomeContent");
+      const form = root.querySelector(".pm-auth-formPanel:not([aria-hidden='true'])");
+      const footer = root.querySelector(".pm-auth-footer");
+      const timeline = gsap.timeline({ defaults: { ease: "power3.out" } });
+
+      if (intro) timeline.fromTo(intro, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.36 }, 0);
+      if (card) timeline.fromTo(card, { autoAlpha: 0, y: 58, scale: 0.98 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.68, clearProps: "transform" }, 0.04);
+      if (blade) timeline.fromTo(blade, { clipPath: "polygon(0 0, 100% 0, 100% 0, 0 0)" }, { clipPath: "polygon(0 0, 100% 0, 100% 83%, 0 100%)", duration: 0.62, ease: "power2.inOut", clearProps: "clipPath" }, 0.24);
+      if (welcome) timeline.fromTo(welcome, { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.48 }, 0.34);
+      if (form) timeline.fromTo(form, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.5 }, 0.42);
+      if (footer) timeline.fromTo(footer, { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.3 }, 0.62);
+      return () => timeline.kill();
+    });
+
     return () => media.revert();
   }, []);
 
