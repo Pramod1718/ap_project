@@ -899,3 +899,6 @@ h1, h2, h3, h4, h5, h6 {
 .pm-workspace-cart-footer>small { color:#8b9289; font-size:10px; line-height:1.5; text-align:center; }
 @media (min-width:1024px) { .pm-workspace-controls { top:22px; right:26px; left:26px; } }
 @media (prefers-reduced-motion:reduce) { .pm-workspace-trigger { transition:none; } }
+
+@media (max-width:1023px) { .pm-customer-content > main { padding-top:5.5rem!important; } }
+@media (min-width:1024px) { .pm-customer-content > main { padding-top:5.25rem!important; } }
