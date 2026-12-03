@@ -465,6 +465,25 @@ export default function CustomerCartPage() {
 
     try {
       const supabase = createClient();
+      const { data: activeCart, error: activeCartError } = await supabase
+        .from("carts")
+        .select("id")
+        .eq("shopping_session_id", sessionId)
+        .eq("status", "active")
+        .maybeSingle();
+      if (activeCartError || !activeCart) {
+        throw new Error("Your active collection cart could not be found. Refresh and try again.");
+      }
+
+      const { data: taskRows, error: taskError } = await supabase
+        .from("staff_tasks")
+        .select("id,status,cart_items!inner(cart_id)")
+        .eq("cart_items.cart_id", activeCart.id);
+      if (taskError) throw taskError;
+      if (!taskRows || taskRows.length === 0 || taskRows.some((task) => task.status !== "verified")) {
+        throw new Error("You can generate the bill only after staff has scanned and verified every requested product. Check your dashboard tracker.");
+      }
+
       const { storageKey, idempotencyKey } =
         getCheckoutIdempotencyKey(sessionId);
 
@@ -509,9 +528,11 @@ export default function CustomerCartPage() {
       setCheckoutStep("payment");
     } catch (error) {
       console.error("Checkout submission error:", error);
-      setErrorMessage(
-        "We couldn't prepare your checkout. Review your cart and try again."
-      );
+      const detail =
+        error && typeof error === "object" && "message" in error
+          ? String(error.message)
+          : "Review your cart and try again.";
+      setErrorMessage(detail);
     } finally {
       setCheckoutBusy(false);
     }
