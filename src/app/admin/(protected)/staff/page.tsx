@@ -7,7 +7,6 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-export const dynamic = "force-dynamic";
 
 export default async function StaffAccountsPage() {
   let staff: Array<{ id: string; full_name: string; email: string; phone: string | null; created_at: string }> = [];
