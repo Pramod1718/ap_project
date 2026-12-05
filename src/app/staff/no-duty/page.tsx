@@ -79,7 +79,7 @@ export default function NoDutyPage() {
           Check again
         </button>
         <Link className="ml-3 inline-flex rounded-full border border-[#DED7C8] px-5 py-3 text-sm font-semibold" href="/staff/login">
-          Sign out
+          Back to sign in
         </Link>
       </section>
     </main>
