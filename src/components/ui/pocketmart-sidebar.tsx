@@ -17,7 +17,7 @@ const roleItems: Record<SidebarRole, SidebarItem[]> = {
     { label: "Inventory", href: "#inventory", icon: "inventory", disabled: true },
     { label: "Orders", href: "#orders", icon: "orders", disabled: true },
     { label: "Customers", href: "#customers", icon: "customers", disabled: true },
-    { label: "Staff", href: "#staff", icon: "staff", disabled: true },
+    { label: "Staff accounts", href: "/admin/staff", icon: "staff" },
     { label: "Analytics", href: "#analytics", icon: "analytics", disabled: true },
   ],
   staff: [
