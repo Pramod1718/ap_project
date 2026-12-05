@@ -96,7 +96,7 @@ declare
 begin
   if v_user_id is null then raise exception 'You must be logged in.'; end if;
   select p.role into v_role from public.profiles p where p.id = v_user_id;
-  if v_role not in ('staff','admin') then raise exception 'Counter staff access required.'; end if;
+  if v_role is null or v_role not in ('staff','admin') then raise exception 'Counter staff access required.'; end if;
   if v_role = 'admin' and (auth.jwt()->>'aal') is distinct from 'aal2' then raise exception 'Admin MFA verification required.'; end if;
   if v_role = 'staff' and not exists (
     select 1 from public.staff_assignment_members m
