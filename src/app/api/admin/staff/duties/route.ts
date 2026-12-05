@@ -27,14 +27,13 @@ export async function GET(request: NextRequest) {
   if (!access.ok) return access.response;
   try {
     const admin = createAdminClient();
-    const { data: assignments, error } = await admin.from("staff_assignments")
-      .select("id,duty,starts_at,ends_at,status,created_at,staff_assignment_members(staff_id)")
-      .order("starts_at", { ascending: false }).limit(300);
+    const [{ data: assignments, error }, { data: profiles, error: profileError }] = await Promise.all([
+      admin.from("staff_assignments")
+        .select("id,duty,starts_at,ends_at,status,created_at,staff_assignment_members(staff_id)")
+        .order("starts_at", { ascending: false }).limit(150),
+      admin.from("profiles").select("id,full_name").eq("role", "staff").limit(250),
+    ]);
     if (error) throw error;
-    const ids = [...new Set((assignments ?? []).flatMap((a: any) => (a.staff_assignment_members ?? []).map((m: any) => m.staff_id)))];
-    const { data: profiles, error: profileError } = ids.length
-      ? await admin.from("profiles").select("id,full_name").in("id", ids)
-      : { data: [], error: null };
     if (profileError) throw profileError;
     const names = new Map((profiles ?? []).map((p: any) => [p.id, p.full_name || "Staff member"]));
     const result = (assignments ?? []).map((a: any) => ({
@@ -131,32 +130,51 @@ export async function PUT(request: NextRequest) {
     if (current.status !== "scheduled" || new Date(current.starts_at).getTime() <= Date.now()) {
       return json({ error: "Only upcoming scheduled assignments can be edited." }, 409);
     }
-    const staffIds = ((current as any).staff_assignment_members ?? []).map((m: any) => m.staff_id as string);
-    if (!staffIds.length) return json({ error: "This assignment has no staff members to update." }, 409);
+    const oldStaffIds = ((current as any).staff_assignment_members ?? []).map((m: any) => m.staff_id as string);
+    const requestedStaffIds: string[] = Array.isArray(body?.staff_ids)
+      ? Array.from(new Set<string>(body.staff_ids.filter((v: unknown): v is string => typeof v === "string")))
+      : oldStaffIds;
+    if (!requestedStaffIds.length || requestedStaffIds.length > 100) return json({ error: "Keep at least one staff member assigned." }, 400);
+    const { data: validStaff, error: validStaffError } = await admin.from("profiles")
+      .select("id").eq("role", "staff").in("id", requestedStaffIds);
+    if (validStaffError) throw validStaffError;
+    if ((validStaff ?? []).length !== requestedStaffIds.length) return json({ error: "One or more selected accounts are not active staff accounts." }, 400);
     const { data: overlaps, error: overlapError } = await admin.from("staff_assignment_members")
       .select("staff_id,staff_assignments!inner(id,starts_at,ends_at,status)")
-      .in("staff_id", staffIds)
+      .in("staff_id", requestedStaffIds)
       .neq("assignment_id", body.assignment_id)
       .eq("staff_assignments.status", "scheduled")
       .lt("staff_assignments.starts_at", endsAt.toISOString())
       .gt("staff_assignments.ends_at", startsAt.toISOString());
     if (overlapError) throw overlapError;
-    if ((overlaps ?? []).length) return json({ error: "The updated time overlaps another duty for one or more assigned staff members." }, 409);
+    if ((overlaps ?? []).length) return json({ error: "The updated time overlaps another duty for one or more selected staff members." }, 409);
     const { data: updated, error: updateError } = await admin.from("staff_assignments")
       .update({ duty, starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() })
       .eq("id", body.assignment_id).eq("status", "scheduled")
       .select("id,duty,starts_at,ends_at,status,created_at").single();
     if (updateError || !updated) throw updateError ?? new Error("Schedule update failed.");
-    const historyRows = staffIds.map((staff_id: string) => ({
+
+    const oldSet = new Set(oldStaffIds);
+    const newSet = new Set(requestedStaffIds);
+    const removed = oldStaffIds.filter((id: string) => !newSet.has(id));
+    const added = requestedStaffIds.filter((id: string) => !oldSet.has(id));
+    if (removed.length) {
+      const { error: removeError } = await admin.from("staff_assignment_members")
+        .delete().eq("assignment_id", updated.id).in("staff_id", removed);
+      if (removeError) throw removeError;
+    }
+    if (added.length) {
+      const { error: addError } = await admin.from("staff_assignment_members")
+        .insert(added.map((staff_id) => ({ assignment_id: updated.id, staff_id })));
+      if (addError) throw addError;
+    }
+    const historyRows = requestedStaffIds.map((staff_id: string) => ({
       assignment_id: updated.id, staff_id, previous_duty: current.duty, new_duty: duty,
       action: "edited", changed_by: access.user.id, starts_at: updated.starts_at, ends_at: updated.ends_at,
     }));
     const { error: historyError } = await admin.from("staff_assignment_history").insert(historyRows);
-    if (historyError) {
-      await admin.from("staff_assignments").update({ duty: current.duty, starts_at: current.starts_at, ends_at: current.ends_at }).eq("id", updated.id);
-      throw historyError;
-    }
-    return json({ assignment: updated });
+    if (historyError) throw historyError;
+    return json({ assignment: { ...updated, staff_ids: requestedStaffIds } });
   } catch (error) {
     console.error("Duty schedule update failed:", error);
     return json({ error: "Could not update this assignment." }, 503);
