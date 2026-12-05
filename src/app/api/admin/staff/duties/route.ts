@@ -108,6 +108,61 @@ export async function POST(request: NextRequest) {
   }
 }
 
+
+export async function PUT(request: NextRequest) {
+  const access = await authorize(request);
+  if (!access.ok) return access.response;
+  let body: any;
+  try { body = await request.json(); } catch { return json({ error: "Invalid request body." }, 400); }
+  if (typeof body?.assignment_id !== "string") return json({ error: "Assignment ID is required." }, 400);
+  const duty = body?.duty;
+  const startsAt = new Date(body?.starts_at);
+  const endsAt = new Date(body?.ends_at);
+  if (!["collection", "counter"].includes(duty)) return json({ error: "Choose collection or counter duty." }, 400);
+  if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt) return json({ error: "Choose a valid schedule time range." }, 400);
+  if (startsAt.getTime() < Date.now() - 60_000) return json({ error: "An edited schedule must still start in the future." }, 400);
+  const admin = createAdminClient();
+  try {
+    const { data: current, error: readError } = await admin.from("staff_assignments")
+      .select("id,duty,starts_at,ends_at,status,staff_assignment_members(staff_id)")
+      .eq("id", body.assignment_id).maybeSingle();
+    if (readError) throw readError;
+    if (!current) return json({ error: "Assignment not found." }, 404);
+    if (current.status !== "scheduled" || new Date(current.starts_at).getTime() <= Date.now()) {
+      return json({ error: "Only upcoming scheduled assignments can be edited." }, 409);
+    }
+    const staffIds = ((current as any).staff_assignment_members ?? []).map((m: any) => m.staff_id as string);
+    if (!staffIds.length) return json({ error: "This assignment has no staff members to update." }, 409);
+    const { data: overlaps, error: overlapError } = await admin.from("staff_assignment_members")
+      .select("staff_id,staff_assignments!inner(id,starts_at,ends_at,status)")
+      .in("staff_id", staffIds)
+      .neq("assignment_id", body.assignment_id)
+      .eq("staff_assignments.status", "scheduled")
+      .lt("staff_assignments.starts_at", endsAt.toISOString())
+      .gt("staff_assignments.ends_at", startsAt.toISOString());
+    if (overlapError) throw overlapError;
+    if ((overlaps ?? []).length) return json({ error: "The updated time overlaps another duty for one or more assigned staff members." }, 409);
+    const { data: updated, error: updateError } = await admin.from("staff_assignments")
+      .update({ duty, starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() })
+      .eq("id", body.assignment_id).eq("status", "scheduled")
+      .select("id,duty,starts_at,ends_at,status,created_at").single();
+    if (updateError || !updated) throw updateError ?? new Error("Schedule update failed.");
+    const historyRows = staffIds.map((staff_id: string) => ({
+      assignment_id: updated.id, staff_id, previous_duty: current.duty, new_duty: duty,
+      action: "edited", changed_by: access.user.id, starts_at: updated.starts_at, ends_at: updated.ends_at,
+    }));
+    const { error: historyError } = await admin.from("staff_assignment_history").insert(historyRows);
+    if (historyError) {
+      await admin.from("staff_assignments").update({ duty: current.duty, starts_at: current.starts_at, ends_at: current.ends_at }).eq("id", updated.id);
+      throw historyError;
+    }
+    return json({ assignment: updated });
+  } catch (error) {
+    console.error("Duty schedule update failed:", error);
+    return json({ error: "Could not update this assignment." }, 503);
+  }
+}
+
 export async function DELETE(request: NextRequest) {
   const access = await authorize(request);
   if (!access.ok) return access.response;
