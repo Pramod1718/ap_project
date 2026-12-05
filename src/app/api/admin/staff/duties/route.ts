@@ -5,9 +5,14 @@ import { requireAdminAuthorization } from "@/lib/supabase/admin-auth";
 
 const json = (body: object, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 function sameOrigin(request: NextRequest) {
+  const expectedOrigin = new URL(request.url).origin;
   const origin = request.headers.get("origin");
-  if (!origin) return false;
-  try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
+  if (origin) {
+    try { return new URL(origin).origin === expectedOrigin; } catch { return false; }
+  }
+  // Browsers commonly omit Origin on same-origin GET requests.
+  // Fetch Metadata still lets us reject cross-site reads safely.
+  return request.method === "GET" && request.headers.get("sec-fetch-site") === "same-origin";
 }
 async function authorize(request: NextRequest) {
   if (!sameOrigin(request)) return { ok: false as const, response: json({ error: "Request could not be verified." }, 403) };
@@ -91,7 +96,11 @@ export async function POST(request: NextRequest) {
       action: "created", changed_by: access.user.id, starts_at: assignment.starts_at, ends_at: assignment.ends_at,
     }));
     const { error: historyError } = await admin.from("staff_assignment_history").insert(historyRows);
-    if (historyError) console.error("Duty history insert failed:", historyError.message);
+    if (historyError) {
+      await admin.from("staff_assignment_members").delete().eq("assignment_id", assignment.id);
+      await admin.from("staff_assignments").delete().eq("id", assignment.id);
+      throw historyError;
+    }
     return json({ assignment: { ...assignment, staff_ids: staffIds } }, 201);
   } catch (error) {
     console.error("Duty assignment creation failed:", error);
@@ -122,7 +131,10 @@ export async function DELETE(request: NextRequest) {
     }));
     if (historyRows.length) {
       const { error: historyError } = await admin.from("staff_assignment_history").insert(historyRows);
-      if (historyError) console.error("Duty cancellation history insert failed:", historyError.message);
+      if (historyError) {
+        await admin.from("staff_assignments").update({ status: "scheduled" }).eq("id", body.assignment_id);
+        throw historyError;
+      }
     }
     return json({ success: true });
   } catch (error) {
