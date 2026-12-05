@@ -20,7 +20,8 @@ export default function StaffDutyManagement({staff:initialStaff,loadError}:{staf
  const [assignments,setAssignments] = useState<Assignment[]>([]);
  const [error,setError] = useState(loadError);
  const [notice,setNotice] = useState("");
- const [busy,setBusy] = useState(false);\n const [editing,setEditing] = useState<Assignment|null>(null);
+ const [busy,setBusy] = useState(false);
+ const [editing,setEditing] = useState<Assignment|null>(null);
  const load = useCallback(async()=> {
    const response=await fetch("/api/admin/staff/duties",{cache:"no-store"});
    const body=await response.json();
