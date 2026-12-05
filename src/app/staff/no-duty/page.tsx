@@ -77,9 +77,17 @@ export default function NoDutyPage() {
         >
           Check again
         </button>
-        <Link className="ml-3 inline-flex rounded-full border border-[#DED7C8] px-5 py-3 text-sm font-semibold" href="/staff/login">
-          Back to sign in
-        </Link>
+        <button
+          type="button"
+          onClick={async () => {
+            const supabase = createClient();
+            await supabase.auth.signOut();
+            router.replace("/staff/login");
+          }}
+          className="ml-3 rounded-full border border-[#DED7C8] px-5 py-3 text-sm font-semibold"
+        >
+          Sign out
+        </button>
       </section>
     </main>
   );
