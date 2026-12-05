@@ -8,21 +8,20 @@ export const metadata = {
 };
 
 export default async function StaffDutyPage() {
-  let staff: Array<{ id: string; full_name: string; email: string }> = [];
+  let staff: Array<{ id: string; full_name: string }> = [];
   let loadError = "";
   try {
     const admin = createAdminClient();
-    const [{ data: profiles, error: profilesError }, { data: users, error: usersError }] = await Promise.all([
-      admin.from("profiles").select("id,full_name").eq("role", "staff").order("full_name"),
-      admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
-    ]);
-    if (profilesError) throw profilesError;
-    if (usersError) throw usersError;
-    const emailById = new Map((users?.users ?? []).map((user) => [user.id, user.email ?? ""]));
+    const { data: profiles, error } = await admin
+      .from("profiles")
+      .select("id,full_name")
+      .eq("role", "staff")
+      .order("full_name")
+      .limit(250);
+    if (error) throw error;
     staff = (profiles ?? []).map((profile) => ({
       id: profile.id,
       full_name: profile.full_name || "Staff member",
-      email: emailById.get(profile.id) || "",
     }));
   } catch (error) {
     console.error("Staff duty directory could not load:", error);
