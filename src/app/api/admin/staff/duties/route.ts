@@ -49,7 +49,9 @@ export async function POST(request: NextRequest) {
   let body: any;
   try { body = await request.json(); } catch { return json({ error: "Invalid request body." }, 400); }
   const duty = body?.duty;
-  const staffIds = Array.isArray(body?.staff_ids) ? [...new Set(body.staff_ids.filter((v: unknown) => typeof v === "string"))] : [];
+  const staffIds: string[] = Array.isArray(body?.staff_ids)
+    ? Array.from(new Set<string>(body.staff_ids.filter((v: unknown): v is string => typeof v === "string")))
+    : [];
   const startsAt = new Date(body?.starts_at);
   const endsAt = new Date(body?.ends_at);
   if (!["collection", "counter"].includes(duty)) return json({ error: "Choose collection or counter duty." }, 400);
