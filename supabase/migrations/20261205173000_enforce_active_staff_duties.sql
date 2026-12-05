@@ -114,7 +114,14 @@ begin
   end if;
   if v_task.status <> 'verified' then raise exception 'Only verified products can be marked as collected.'; end if;
   select b.status into v_bill_status from public.bills b where b.cart_id = v_cart_id order by b.created_at desc limit 1;
-  if v_bill_status is distinct from 'paid' then raise exception 'Record the customer payment before confirming collection.'; end if;
+  if v_bill_status is distinct from 'paid'
+     or not exists (
+       select 1 from public.payments p
+       join public.bills b on b.id = p.bill_id
+       where b.cart_id = v_cart_id and p.status = 'success'
+     ) then
+    raise exception 'Record and verify the customer payment before confirming collection.';
+  end if;
   update public.staff_tasks set status = 'delivered', delivered_at = clock_timestamp()
     where id = p_task_id and status = 'verified';
   if not found then raise exception 'Collection status could not be saved.'; end if;
