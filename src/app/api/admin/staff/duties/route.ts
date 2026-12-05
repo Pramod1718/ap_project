@@ -69,14 +69,8 @@ export async function POST(request: NextRequest) {
     if (staffError) throw staffError;
     if ((staffRows ?? []).length !== staffIds.length) return json({ error: "One or more selected accounts are not active staff accounts." }, 400);
 
-    const { data: memberships, error: overlapError } = await admin.from("staff_assignment_members")
-      .select("staff_id,staff_assignments!inner(starts_at,ends_at,status)")
-      .in("staff_id", staffIds)
-      .eq("staff_assignments.status", "scheduled")
-      .lt("staff_assignments.starts_at", endsAt.toISOString())
-      .gt("staff_assignments.ends_at", startsAt.toISOString());
-    if (overlapError) throw overlapError;
-    if ((memberships ?? []).length) return json({ error: "One or more staff members already have an overlapping scheduled duty." }, 409);
+    // The database trigger checks overlapping shifts during member insertion,
+    // avoiding a separate preflight query while keeping the constraint authoritative.
 
     const { data: assignment, error: insertError } = await admin.from("staff_assignments").insert({
       duty, starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString(), created_by: access.user.id,
