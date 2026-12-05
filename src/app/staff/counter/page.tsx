@@ -204,7 +204,7 @@ export default function CounterDashboardPage() {
     setSavingId(task.id);
     setError(""); setMessage("");
     const supabase = createClient();
-    const { data, error: updateError } = await supabase.rpc("mark_staff_task_delivered", { p_task_id: task.id });
+    const { data, error: updateError } = await supabase.rpc("mark_staff_task_delivered_at_counter", { p_task_id: task.id });
     if (updateError || !data?.success) setError(updateError?.message || "Could not update the collection status.");
     else {
       setMessage(`${task.cart_items?.products?.name || "Product"} marked as collected by the customer.`);
