@@ -138,6 +138,18 @@ export default function StaffDashboard() {
       }
     }
 
+    if (profile.role === "staff") {
+      const { data: dutyRows, error: dutyError } = await supabase.rpc("get_my_active_staff_duty");
+      if (dutyError) {
+        setError("Your duty schedule could not be checked. Please contact the administrator.");
+        if (showLoading) setLoading(false);
+        return;
+      }
+      const activeDuty = Array.isArray(dutyRows) ? dutyRows[0] : dutyRows;
+      if (activeDuty?.duty === "counter") { router.replace("/staff/counter"); return; }
+      if (activeDuty?.duty !== "collection") { router.replace("/staff/no-duty"); return; }
+    }
+
     setStaffName(profile.full_name || "Staff");
     setStaffRole(profile.role === "admin" ? "admin" : "staff");
 
