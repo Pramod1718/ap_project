@@ -98,6 +98,12 @@ export default function CounterDashboardPage() {
       router.replace("/staff/login");
       return;
     }
+    if (profile.role === "staff") {
+      const { data: dutyRows, error: dutyError } = await supabase.rpc("get_my_active_staff_duty");
+      if (dutyError) { setError("Your duty assignment could not be verified."); setLoading(false); return; }
+      const activeDuty = Array.isArray(dutyRows) ? dutyRows[0] : dutyRows;
+      if (activeDuty?.duty !== "counter") { router.replace(activeDuty?.duty === "collection" ? "/staff/dashboard" : "/staff/no-duty"); return; }
+    }
     if (profile.role === "admin") {
       const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (assurance?.currentLevel !== "aal2") { router.replace("/admin/login"); return; }
