@@ -88,6 +88,10 @@ language plpgsql
 set search_path = ''
 as $$
 begin
+  -- Serialize concurrent assignments for the same staff member so two
+  -- simultaneous admin requests cannot create overlapping shifts.
+  perform pg_advisory_xact_lock(hashtextextended(new.staff_id::text, 0));
+
   if exists (
     select 1
     from public.staff_assignment_members existing_member
