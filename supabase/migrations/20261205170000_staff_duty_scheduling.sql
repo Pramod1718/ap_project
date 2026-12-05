@@ -35,6 +35,11 @@ create table if not exists public.staff_assignment_history (
 alter table public.staff_assignments enable row level security;
 alter table public.staff_assignment_members enable row level security;
 alter table public.staff_assignment_history enable row level security;
+-- Explicit Data API privileges; RLS remains the row-level boundary.
+grant select on public.staff_assignments to authenticated;
+grant select on public.staff_assignment_members to authenticated;
+grant select on public.staff_assignment_history to authenticated;
+
 
 drop policy if exists "Staff can read own duty assignments" on public.staff_assignment_members;
 create policy "Staff can read own duty assignments" on public.staff_assignment_members
