@@ -21,6 +21,7 @@ export default function StaffDutyManagement({staff:initialStaff,loadError}:{staf
    const body=await response.json();
    if(!response.ok) throw new Error(body.error||"Could not load schedules.");
    setAssignments(body.assignments||[]);
+   setError("");
  },[]);
  useEffect(()=>{void load().catch(e=>setError(e.message));},[load]);
  const counts=useMemo(()=>({collection:assignments.filter(a=>a.status==="scheduled"&&a.duty==="collection"&&new Date(a.ends_at)>new Date()).reduce((n,a)=>n+a.staff.length,0),counter:assignments.filter(a=>a.status==="scheduled"&&a.duty==="counter"&&new Date(a.ends_at)>new Date()).reduce((n,a)=>n+a.staff.length,0)}),[assignments]);
