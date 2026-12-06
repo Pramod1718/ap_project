@@ -62,7 +62,7 @@ export default function NoDutyPage() {
   return (
     <main className="flex min-h-[75vh] items-center justify-center bg-[#F7F5EE] px-5 text-[#173B2F]">
       <section className="max-w-lg rounded-3xl border border-[#DED7C8] bg-white p-8 text-center">
-        <p className="text-xs font-bold uppercase tracking-[.18em] text-[#A68A45]">PocketMart staff</p>
+        <p className="text-xs font-bold uppercase tracking-[.18em] text-[#765F2D]">PocketMart staff</p>
         <h1 className="mt-3 text-2xl font-semibold">No active duty assigned</h1>
         <p className="mt-3 text-sm leading-6 text-[#687368]">
           Your account is active, but no collection or counter schedule is active right now.
