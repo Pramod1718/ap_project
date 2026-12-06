@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { ProductImage } from "@/components/ui/product-image";
 import { CartSkeleton } from "@/components/ui/skeleton";
+import { CardCheckout } from "@/components/payment/card-checkout";
 
 type CartItem = {
   id: string;
@@ -128,6 +129,7 @@ export default function CustomerCartPage() {
   const [paymentBusy, setPaymentBusy] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState("");
   const [verificationPending, setVerificationPending] = useState(false);
+  const [paymentSuccess, setPaymentSuccess] = useState(false);
 
   useEffect(
     () => () => {
