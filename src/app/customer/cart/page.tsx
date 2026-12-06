@@ -27,6 +27,7 @@ type CartQueryItem = Omit<CartItem, "stock_quantity" | "products"> & {
 };
 
 type CheckoutStep = "cart" | "confirmation" | "payment-choice" | "payment";
+type PaymentMethodChoice = "counter" | "online";
 
 type CheckoutBill = {
   cart_id: string;
@@ -52,9 +53,9 @@ type RazorpayOptions = {
   description: string;
   order_id: string;
   handler: (response: RazorpaySuccessResponse) => void | Promise<void>;
-  modal?: {
-    ondismiss?: () => void;
-  };
+  config?: { display: { hide: { method: string }[]; preferences: { show_default_blocks: boolean } } };
+  theme?: { color: string };
+  modal?: { ondismiss?: () => void };
 };
 
 type RazorpayInstance = {
@@ -122,6 +123,8 @@ export default function CustomerCartPage() {
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [checkoutBill, setCheckoutBill] =
     useState<CheckoutBill | null>(null);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] =
+    useState<PaymentMethodChoice>("counter");
   const [paymentBusy, setPaymentBusy] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState("");
   const [verificationPending, setVerificationPending] = useState(false);
@@ -448,7 +451,7 @@ export default function CustomerCartPage() {
     }
   }
 
-  async function submitCheckout() {
+  async function submitCheckout(method: PaymentMethodChoice) {
     if (
       checkoutBusy ||
       checkoutBill ||
@@ -506,7 +509,7 @@ export default function CustomerCartPage() {
         );
       }
 
-      setCheckoutBill({
+      const generatedBill: CheckoutBill = {
         cart_id: result.cart_id,
         bill_id: result.bill_id,
         bill_number: Number(result.bill_number),
@@ -514,7 +517,9 @@ export default function CustomerCartPage() {
         gst_total: Number(result.gst_total),
         total_amount: Number(result.total_amount),
         bill_status: result.bill_status,
-      });
+      };
+      setCheckoutBill(generatedBill);
+      setSelectedPaymentMethod(method);
 
       try {
         window.sessionStorage.setItem(storageKey, window.crypto.randomUUID());
@@ -524,6 +529,7 @@ export default function CustomerCartPage() {
 
       
       setCheckoutStep("payment");
+      if (method === "online") void startOnlinePayment(generatedBill);
     } catch (error) {
       console.error("Checkout submission error:", error);
       const detail =
@@ -536,11 +542,12 @@ export default function CustomerCartPage() {
     }
   }
 
-  async function startOnlinePayment() {
-    if (!checkoutBill || paymentBusy) return;
+  async function startOnlinePayment(bill: CheckoutBill) {
+    if (paymentBusy) return;
 
     setPaymentBusy(true);
     setPaymentMessage("");
+    setVerificationPending(false);
     setErrorMessage("");
 
     try {
@@ -553,7 +560,7 @@ export default function CustomerCartPage() {
       const orderResponse = await fetch("/api/payments/razorpay/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ billId: checkoutBill.bill_id }),
+        body: JSON.stringify({ billId: bill.bill_id }),
       });
 
       const orderData = await orderResponse.json();
@@ -573,8 +580,22 @@ export default function CustomerCartPage() {
         amount: orderData.amount,
         currency: orderData.currency,
         name: "PocketMart",
-        description: `Bill #${checkoutBill.bill_number}`,
+        description: `Bill #${bill.bill_number}`,
         order_id: orderData.orderId,
+        config: {
+          display: {
+            hide: [
+              { method: "wallet" },
+              { method: "emi" },
+              { method: "paylater" },
+              { method: "cardless_emi" },
+              { method: "bank_transfer" },
+              { method: "cod" },
+            ],
+            preferences: { show_default_blocks: true },
+          },
+        },
+        theme: { color: "#173B2F" },
         handler: async (response) => {
           try {
             const verifyResponse = await fetch(
@@ -583,7 +604,7 @@ export default function CustomerCartPage() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                  billId: checkoutBill.bill_id,
+                  billId: bill.bill_id,
                   razorpay_order_id: response.razorpay_order_id,
                   razorpay_payment_id: response.razorpay_payment_id,
                   razorpay_signature: response.razorpay_signature,
@@ -633,7 +654,9 @@ export default function CustomerCartPage() {
     } catch (error) {
       console.error("Online payment start error:", error);
       setPaymentMessage(
-        "We couldn't start online payment. Your order is unchanged; please try again."
+        error instanceof Error
+          ? error.message
+          : "We couldn't start online payment. Your bill remains pending; please retry."
       );
       setPaymentBusy(false);
     }
@@ -825,7 +848,7 @@ export default function CustomerCartPage() {
                 <div className="mt-6 grid gap-3">
                   <button
                     type="button"
-                    onClick={() => void submitCheckout()}
+                    onClick={() => void submitCheckout("counter")}
                     disabled={checkoutBusy || submittedItems.length === 0 || hasUnavailableRequestedProducts}
                     className="min-h-14 rounded-xl bg-[#355E3B] px-5 py-4 text-left text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
                   >
@@ -837,17 +860,19 @@ export default function CustomerCartPage() {
                     </span>
                   </button>
 
-                  <div className="rounded-xl border border-[#B6A58A]/50 bg-white px-5 py-4 opacity-75">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="font-semibold text-[#173B2F]">Pay online</span>
-                      <span className="rounded-full bg-[#F5EBD2] px-3 py-1 text-xs font-semibold text-[#765F2D]">
-                        In development
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm text-gray-500">
-                      Online payment will be available in a future update.
-                    </p>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void submitCheckout("online")}
+                    disabled={checkoutBusy || submittedItems.length === 0 || hasUnavailableRequestedProducts}
+                    className="min-h-14 rounded-xl border border-[#B6A58A]/60 bg-white px-5 py-4 text-left text-[#173B2F] transition hover:bg-[#F7F5EE] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <span className="block font-semibold">
+                      {checkoutBusy ? "Preparing secure payment..." : "Pay online with Razorpay"}
+                    </span>
+                    <span className="mt-1 block text-sm text-gray-600">
+                      Pay securely using UPI, cards or netbanking after staff verifies your products.
+                    </span>
+                  </button>
                 </div>
 
                 <button
@@ -871,7 +896,9 @@ export default function CustomerCartPage() {
                   </h2>
 
                   <p className="mt-2 text-sm leading-6 text-gray-600">
-                    Your digital bill is ready. Show this bill at your assigned counter and pay the amount there.
+                    {selectedPaymentMethod === "online"
+                      ? "Your bill is ready. Complete payment securely through Razorpay. Your order is confirmed only after payment is verified."
+                      : "Your digital bill is ready. Show this bill at your assigned counter and pay the amount there."}
                   </p>
 
                   {checkoutBill && (
@@ -919,16 +946,39 @@ export default function CustomerCartPage() {
 
                   <div className="mt-6 rounded-2xl border border-[#B6A58A]/60 bg-white p-5">
                     <p className="text-xs font-semibold uppercase tracking-wider text-[#A68A45]">Payment method selected</p>
-                    <h3 className="mt-2 text-xl font-bold text-[#173B2F]">Pay at your assigned counter</h3>
-                    <p className="mt-2 text-sm leading-6 text-gray-600">
-                      Your bill is ready, but no payment has been taken online.
-                      Visit the counter shown in your customer dashboard. Store staff
-                      will confirm cash or UPI received and update your bill.
-                    </p>
-                    <div className="mt-4 flex items-center justify-between rounded-xl bg-[#F7F5EE] p-4">
-                      <span className="text-sm font-medium text-[#173B2F]">Payment status</span>
-                      <span className="rounded-full bg-[#F5EBD2] px-3 py-1 text-xs font-semibold text-[#765F2D]">Pending at counter</span>
-                    </div>
+                    {selectedPaymentMethod === "online" ? (
+                      <>
+                        <h3 className="mt-2 text-xl font-bold text-[#173B2F]">Pay online with Razorpay</h3>
+                        <p className="mt-2 text-sm leading-6 text-gray-600">
+                          Use UPI, debit or credit card, or netbanking. Do not retry if your bank has already confirmed a payment and the status is still updating.
+                        </p>
+                        <div className="mt-4 flex items-center justify-between rounded-xl bg-[#F7F5EE] p-4">
+                          <span className="text-sm font-medium text-[#173B2F]">Payment status</span>
+                          <span className="rounded-full bg-[#F5EBD2] px-3 py-1 text-xs font-semibold text-[#765F2D]">
+                            {verificationPending ? "Confirmation pending" : paymentBusy ? "Opening payment" : "Awaiting payment"}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => checkoutBill && void startOnlinePayment(checkoutBill)}
+                          disabled={paymentBusy || !checkoutBill}
+                          className="mt-4 min-h-12 w-full rounded-full bg-[#355E3B] px-5 py-3 font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {paymentBusy ? "Processing..." : "Retry online payment"}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <h3 className="mt-2 text-xl font-bold text-[#173B2F]">Pay at your assigned counter</h3>
+                        <p className="mt-2 text-sm leading-6 text-gray-600">
+                          No online payment has been started. Visit the counter shown in your customer dashboard. Store staff will confirm cash or UPI received and update your bill.
+                        </p>
+                        <div className="mt-4 flex items-center justify-between rounded-xl bg-[#F7F5EE] p-4">
+                          <span className="text-sm font-medium text-[#173B2F]">Payment status</span>
+                          <span className="rounded-full bg-[#F5EBD2] px-3 py-1 text-xs font-semibold text-[#765F2D]">Pending at counter</span>
+                        </div>
+                      </>
+                    )}
                   </div>
 
                   {paymentMessage && (
