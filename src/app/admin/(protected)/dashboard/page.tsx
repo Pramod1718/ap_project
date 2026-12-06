@@ -15,7 +15,6 @@ import AdminDashboard, {
 
 const dashboardTimeZone = "Asia/Kolkata";
 
-export const instant = false;
 
 function getDateKey(value: Date) {
   const parts = new Intl.DateTimeFormat("en-CA", {
