@@ -101,7 +101,7 @@ export default function VerifyEmailPage() {
           <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#173B2F] text-lg font-bold text-[#F7F5EE] shadow-md">P</span>
           <span>
             <span className="block font-serif text-xl font-semibold tracking-tight">PocketMart</span>
-            <span className="block text-[9px] font-semibold uppercase tracking-[0.2em] text-[#A68A45]">Scan. Select. Collect.</span>
+            <span className="block text-[9px] font-semibold uppercase tracking-[0.2em] text-[#765F2D]">Scan. Select. Collect.</span>
           </span>
         </Link>
 
