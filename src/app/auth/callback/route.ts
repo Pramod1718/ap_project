@@ -24,6 +24,12 @@ export async function GET(request: Request) {
     }
   }
 
+  if (next === "/reset-password") {
+    return NextResponse.redirect(
+      `${origin}/reset-password?error=recovery_failed`
+    );
+  }
+
   return NextResponse.redirect(
     `${origin}/login?error=confirmation_failed`
   );
