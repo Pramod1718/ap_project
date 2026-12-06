@@ -736,7 +736,7 @@ export default function CustomerCartPage() {
                   ✓
                 </div>
 
-                <p className="mt-5 text-sm font-semibold uppercase tracking-wider text-[#A68A45]">
+                <p className="mt-5 text-sm font-semibold uppercase tracking-wider text-[#765F2D]">
                   Before checkout
                 </p>
 
@@ -744,7 +744,7 @@ export default function CustomerCartPage() {
                   Have you finished shopping?
                 </h2>
 
-                <p className="mt-3 text-sm leading-6 text-gray-600">
+                <p className="mt-3 text-sm leading-6 text-[#526157]">
                   Confirm that you have finished shopping. You will then
                   choose how you want to pay. Products still in your cart
                   will not be included in the bill.
@@ -752,7 +752,7 @@ export default function CustomerCartPage() {
 
                 <div className="mt-5 rounded-xl border border-[#B6A58A]/50 bg-white p-4 text-left">
                   <div className="flex justify-between gap-3 text-sm">
-                    <span className="text-gray-600">
+                    <span className="text-[#526157]">
                       Requested products
                     </span>
                     <span data-numeric className="font-semibold text-[#173B2F]">
@@ -761,7 +761,7 @@ export default function CustomerCartPage() {
                   </div>
 
                   <div className="mt-2 flex justify-between gap-3 text-sm">
-                    <span className="text-gray-600">
+                    <span className="text-[#526157]">
                       Estimated total
                     </span>
                     <span data-numeric className="font-bold text-[#355E3B]">
@@ -798,19 +798,19 @@ export default function CustomerCartPage() {
               </div>
             ) : checkoutStep === "payment-choice" ? (
               <div className="mx-auto max-w-xl rounded-2xl bg-[#F7F5EE] p-6 sm:p-8">
-                <p className="text-sm font-semibold uppercase tracking-wider text-[#A68A45]">
+                <p className="text-sm font-semibold uppercase tracking-wider text-[#765F2D]">
                   Payment method
                 </p>
                 <h2 className="mt-2 text-2xl font-bold text-[#173B2F] sm:text-3xl">
                   How would you like to pay?
                 </h2>
-                <p className="mt-2 text-sm leading-6 text-gray-600">
+                <p className="mt-2 text-sm leading-6 text-[#526157]">
                   Your bill is created after you select a payment method.
                   Choose Pay at counter to generate your digital bill now.
                 </p>
 
                 <div className="mt-6 rounded-xl border border-[#B6A58A]/50 bg-white p-4">
-                  <div className="flex justify-between gap-3 text-sm text-gray-600">
+                  <div className="flex justify-between gap-3 text-sm text-[#526157]">
                     <span>Requested products</span>
                     <strong className="text-[#173B2F]">{submittedItems.length}</strong>
                   </div>
@@ -844,7 +844,7 @@ export default function CustomerCartPage() {
                         In development
                       </span>
                     </div>
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-sm text-[#665F52]">
                       Online payment will be available in a future update.
                     </p>
                   </div>
@@ -862,7 +862,7 @@ export default function CustomerCartPage() {
             ) : checkoutStep === "payment" ? (
               <div className="mx-auto max-w-2xl">
                 <div className="rounded-2xl bg-[#F7F5EE] p-5 sm:p-8">
-                  <p className="text-sm font-semibold uppercase tracking-wider text-[#A68A45]">
+                  <p className="text-sm font-semibold uppercase tracking-wider text-[#765F2D]">
                     Bill generated
                   </p>
 
@@ -870,7 +870,7 @@ export default function CustomerCartPage() {
                     Your PocketMart bill
                   </h2>
 
-                  <p className="mt-2 text-sm leading-6 text-gray-600">
+                  <p className="mt-2 text-sm leading-6 text-[#526157]">
                     Your digital bill is ready. Show this bill at your assigned counter and pay the amount there.
                   </p>
 
@@ -886,18 +886,18 @@ export default function CustomerCartPage() {
                           </div>
                         ))}
                       </div>
-                      <p data-numeric className="text-sm text-gray-500">
+                      <p data-numeric className="text-sm text-[#665F52]">
                         Bill Number: #{checkoutBill.bill_number}
                       </p>
 
-                      <div className="mt-3 flex justify-between text-sm text-gray-600">
+                      <div className="mt-3 flex justify-between text-sm text-[#526157]">
                         <span>Subtotal</span>
                         <span data-numeric>
                           {formatPrice(checkoutBill.subtotal)}
                         </span>
                       </div>
 
-                      <div className="mt-2 flex justify-between text-sm text-gray-600">
+                      <div className="mt-2 flex justify-between text-sm text-[#526157]">
                         <span>GST</span>
                         <span data-numeric>
                           {formatPrice(checkoutBill.gst_total)}
@@ -918,9 +918,9 @@ export default function CustomerCartPage() {
 
 
                   <div className="mt-6 rounded-2xl border border-[#B6A58A]/60 bg-white p-5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-[#A68A45]">Payment method selected</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#765F2D]">Payment method selected</p>
                     <h3 className="mt-2 text-xl font-bold text-[#173B2F]">Pay at your assigned counter</h3>
-                    <p className="mt-2 text-sm leading-6 text-gray-600">
+                    <p className="mt-2 text-sm leading-6 text-[#526157]">
                       Your bill is ready, but no payment has been taken online.
                       Visit the counter shown in your customer dashboard. Store staff
                       will confirm cash or UPI received and update your bill.
@@ -940,7 +940,7 @@ export default function CustomerCartPage() {
                     </p>
                   )}
 
-                  <div className="mt-6 rounded-xl border border-[#A68A45]/30 bg-white/70 p-4 text-sm leading-6 text-gray-600">
+                  <div className="mt-6 rounded-xl border border-[#A68A45]/30 bg-white/70 p-4 text-sm leading-6 text-[#526157]">
                     Your bill remains pending until the server verifies
                     successful payment. Your products cannot be handed
                     over until payment is confirmed.
@@ -953,7 +953,7 @@ export default function CustomerCartPage() {
                   No active shopping session
                 </h2>
 
-                <p className="mt-2 text-sm text-gray-600">
+                <p className="mt-2 text-sm text-[#526157]">
                   Start shopping from your dashboard to add products
                   to your cart.
                 </p>
@@ -977,7 +977,7 @@ export default function CustomerCartPage() {
                   Your cart is empty
                 </h2>
 
-                <p className="mt-2 text-sm text-gray-600">
+                <p className="mt-2 text-sm text-[#526157]">
                   Scan a product to add it to your shopping list.
                 </p>
 
@@ -1030,7 +1030,7 @@ export default function CustomerCartPage() {
                       ) : (
                         <div
                           aria-hidden="true"
-                          className="flex h-20 w-20 items-center justify-center rounded-xl bg-[#F7F5EE] text-2xl text-[#A68A45] sm:h-24 sm:w-24"
+                          className="flex h-20 w-20 items-center justify-center rounded-xl bg-[#F7F5EE] text-2xl text-[#765F2D] sm:h-24 sm:w-24"
                         >
                           🛍️
                         </div>
@@ -1057,7 +1057,7 @@ export default function CustomerCartPage() {
 
                         {product ? (
                           <>
-                            <p data-numeric className="mt-1 text-sm text-gray-600">
+                            <p data-numeric className="mt-1 text-sm text-[#526157]">
                               {formatPrice(unitPrice)}{" "}
                               {product.unit ? `/ ${product.unit}` : "each"}
                             </p>
@@ -1067,7 +1067,7 @@ export default function CustomerCartPage() {
                               {formatPrice(unitPrice * item.quantity)}
                             </p>
 
-                            <p data-numeric className="mt-1 text-xs text-gray-500">
+                            <p data-numeric className="mt-1 text-xs text-[#665F52]">
                               Available stock: {item.stock_quantity}
                             </p>
 
@@ -1160,7 +1160,7 @@ export default function CustomerCartPage() {
                     </span>
                   </div>
 
-                  <p className="mt-2 text-sm text-gray-600">
+                  <p className="mt-2 text-sm text-[#526157]">
                     Only products marked &quot;Requested for Collection&quot;
                     are included in this checkout estimate.
                   </p>
@@ -1192,14 +1192,14 @@ export default function CustomerCartPage() {
                       cartBusy ||
                       cartLoading
                     }
-                    className="w-full rounded-full bg-[#A68A45] px-6 py-4 font-semibold text-white transition hover:bg-[#8F7539] disabled:cursor-not-allowed disabled:opacity-60"
+                    className="w-full rounded-full bg-[#173B2F] px-6 py-4 font-semibold text-white transition hover:bg-[#355E3B] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {submittedItems.length === 0
                       ? "Request a Product First"
                       : "Checkout"}
                   </button>
 
-                  <p className="mt-3 text-center text-sm text-gray-600">
+                  <p className="mt-3 text-center text-sm text-[#526157]">
                     {submittedItems.length === 0
                       ? "Request collection for at least one product before checkout."
                       : "Only your requested products will be included in the bill."}
@@ -1219,7 +1219,7 @@ export default function CustomerCartPage() {
           </div>
         </section>
 
-        <p className="mt-5 text-center text-sm text-gray-500">
+        <p className="mt-5 text-center text-sm text-[#665F52]">
           Scan. Select. Collect.
         </p>
       </div>
