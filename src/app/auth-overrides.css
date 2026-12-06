@@ -1,0 +1,31 @@
+/* Keep the staff and administrator welcome panel inside its own desktop column. */
+@media (min-width: 701px) {
+  .pm-auth-authCard:not(.pm-auth-customerCard) .pm-auth-blade {
+    left: 48%;
+    right: 0;
+  }
+
+  .pm-auth-authCard:not(.pm-auth-customerCard) .pm-auth-welcomeContent {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    padding: 42px clamp(18px, 3vw, 42px);
+    overflow-wrap: anywhere;
+  }
+
+  .pm-auth-authCard:not(.pm-auth-customerCard) .pm-auth-welcomeTitle,
+  .pm-auth-authCard:not(.pm-auth-customerCard) .pm-auth-welcomeText {
+    max-width: 100%;
+  }
+}
+
+@media (min-width: 701px) and (max-width: 900px) {
+  .pm-auth-authCard:not(.pm-auth-customerCard) .pm-auth-welcomeContent {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+}
