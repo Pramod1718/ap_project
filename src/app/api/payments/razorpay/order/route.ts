@@ -166,7 +166,12 @@ export async function POST(request: Request) {
 
       if (updateError) {
         console.error("Razorpay order mapping failed:", updateError);
-        return NextResponse.json({ error: "The payment order was created but could not be linked. Please contact the store before retrying." }, { status: 500 });
+        await admin
+          .from("payments")
+          .update({ status: "failed" })
+          .eq("id", paymentId)
+          .eq("status", "pending");
+        return NextResponse.json({ error: "The payment order could not be linked to your bill. You can use the counter payment option." }, { status: 500 });
       }
 
       return NextResponse.json({
