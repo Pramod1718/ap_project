@@ -1,0 +1,6 @@
+/* Keep the staff/admin welcome copy above the decorative desktop panel. */
+@media (min-width: 701px) {
+  .pm-auth-authCard:not(.pm-auth-customerCard) .pm-auth-welcomeContent {
+    z-index: 2;
+  }
+}
