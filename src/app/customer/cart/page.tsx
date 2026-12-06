@@ -602,6 +602,9 @@ export default function CustomerCartPage() {
       const orderData = await orderResponse.json();
 
       if (!orderResponse.ok) {
+        if (orderResponse.status === 409) {
+          setOnlineOrderCreated(true);
+        }
         throw new Error(orderData.error || "Could not start online payment.");
       }
 
