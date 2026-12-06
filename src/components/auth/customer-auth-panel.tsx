@@ -193,7 +193,7 @@ export default function CustomerAuthPanel() {
       const supabase = createClient();
 
       const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-        redirectTo: new URL("/reset-password", window.location.origin).toString(),
+        redirectTo: new URL("/auth/callback?next=%2Freset-password", window.location.origin).toString(),
       });
 
       if (error) {
@@ -298,7 +298,7 @@ export default function CustomerAuthPanel() {
       const supabase = createClient();
 
       const cleanEmail = email.trim().toLowerCase();
-      const { error } = await supabase.auth.signUp({
+      const { data: signupData, error } = await supabase.auth.signUp({
         email: cleanEmail,
         password,
         options: {
@@ -308,6 +308,11 @@ export default function CustomerAuthPanel() {
           },
         },
       });
+
+      if (signupData.user?.identities?.length === 0) {
+        setSignupError("An account with this email address already exists. Please log in instead.");
+        return;
+      }
 
       if (error) {
         setSignupError(
