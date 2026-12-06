@@ -1,6 +1,4 @@
 import { createBrowserClient } from "@supabase/ssr";
-import type { User } from "@supabase/supabase-js";
-
 type BrowserSupabaseClient = ReturnType<typeof createBrowserClient>;
 
 let browserClient: BrowserSupabaseClient | undefined;
