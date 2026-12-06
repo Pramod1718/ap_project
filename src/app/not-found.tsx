@@ -10,7 +10,7 @@ export default function NotFound() {
   return (
     <main className="pm-public-page">
       <section className="pm-public-content" aria-labelledby="not-found-title">
-        <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-[#A68A45]">
+        <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-[#765F2D]">
           PocketMart · 404
         </p>
         <h1 id="not-found-title">Looks like this aisle is empty.</h1>
