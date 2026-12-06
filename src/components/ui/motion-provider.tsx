@@ -77,7 +77,6 @@ export function MotionProvider() {
             "[data-gsap-image]",
             { clipPath: "inset(0 100% 0 0)" },
             {
-              autoAlpha: 1,
               clipPath: "inset(0 0% 0 0)",
               clearProps: "clipPath",
               duration: 0.55,
