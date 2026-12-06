@@ -6,7 +6,6 @@ import { TableSkeleton } from "@/components/ui/skeleton";
 import ProductTable from "./product-table";
 import AddProductForm from "./add-product-form";
 
-export const instant = false;
 
 type Product = {
   id: string;
