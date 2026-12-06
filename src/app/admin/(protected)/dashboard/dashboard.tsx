@@ -245,10 +245,10 @@ function dateLabel(value: string) {
   });
 }
 
-function relativeTime(value: string) {
+function relativeTime(value: string, referenceTime: number) {
   const minutes = Math.max(
     0,
-    Math.floor((Date.now() - new Date(value).getTime()) / 60000),
+    Math.floor((referenceTime - new Date(value).getTime()) / 60000),
   );
 
   if (minutes < 1) return "Just now";
@@ -1059,7 +1059,7 @@ export default function AdminDashboard({ data }: { data: DashboardData }) {
                       className="shrink-0 text-[9px] font-medium text-[#73766E]"
                       title={dateLabel(activity.at)}
                     >
-                      {relativeTime(activity.at)}
+                      {relativeTime(activity.at, new Date(data.currentDate).getTime())}
                     </span>
                   </div>
                 ))}
