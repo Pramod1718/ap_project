@@ -76,10 +76,6 @@ export async function POST(request: Request) {
       );
     }
 
-    if (event.event === "payment.failed") {
-      return NextResponse.json({ received: true });
-    }
-
     if (
       Math.round(Number(payment.amount) * 100) !== paymentData.amount ||
       payment.currency !== paymentData.currency
@@ -88,6 +84,24 @@ export async function POST(request: Request) {
         { error: "Payment amount or currency mismatch." },
         { status: 400 }
       );
+    }
+
+    if (event.event === "payment.failed") {
+      const { error: failureUpdateError } = await admin
+        .from("payments")
+        .update({
+          status: "failed",
+          provider_payment_id: paymentData.id,
+        })
+        .eq("id", payment.id)
+        .eq("status", "pending");
+
+      if (failureUpdateError) {
+        console.error("Failed payment status update failed:", failureUpdateError);
+        return NextResponse.json({ error: "Payment failure event could not be recorded." }, { status: 500 });
+      }
+
+      return NextResponse.json({ received: true });
     }
 
     const method =
