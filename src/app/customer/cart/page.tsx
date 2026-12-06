@@ -158,8 +158,8 @@ export default function CustomerCartPage() {
         if (result.status === "paid") {
           setPaymentBusy(false);
           setVerificationPending(false);
+          setPaymentSuccess(true);
           setPaymentMessage("Payment confirmed. Your bill is marked as paid.");
-          router.replace("/customer/dashboard");
         } else if (result.paymentStatus === "failed") {
           setPaymentBusy(false);
           setVerificationPending(false);
@@ -593,6 +593,7 @@ export default function CustomerCartPage() {
     setPaymentBusy(true);
     setPaymentMessage("");
     setVerificationPending(false);
+    setPaymentSuccess(false);
     setErrorMessage("");
 
     try {
@@ -666,10 +667,10 @@ export default function CustomerCartPage() {
               );
             }
 
+            setPaymentSuccess(true);
             setPaymentMessage(
               "Payment verified successfully. Your bill is now marked as paid."
             );
-            router.replace("/customer/dashboard");
           } catch (error) {
             console.error("Payment verification error:", error);
             setVerificationPending(true);
@@ -688,6 +689,7 @@ export default function CustomerCartPage() {
       });
 
       razorpay.on("payment.failed", (response) => {
+        setPaymentSuccess(false);
         setPaymentMessage(
           response.error?.description ||
             "Payment was not completed. You can try again."
