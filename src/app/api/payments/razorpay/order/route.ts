@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
     const cartItemIds = cartItems.map((item) => item.id);
     const { data: tasks, error: tasksError } = await admin
       .from("staff_tasks")
-      .select("cart_item_id,status")
+      .select("cart_item_id,customer_id,status")
       .in("cart_item_id", cartItemIds)
       .neq("status", "cancelled");
 
@@ -119,10 +119,14 @@ export async function POST(request: NextRequest) {
 
     const verifiedItems = new Set(
       (tasks ?? [])
-        .filter((task) => task.status === "verified")
+        .filter((task) => task.status === "verified" && task.customer_id === authData.user.id)
         .map((task) => task.cart_item_id)
     );
-    if (verifiedItems.size !== cartItemIds.length || cartItemIds.some((id) => !verifiedItems.has(id))) {
+    if (
+      (tasks ?? []).length !== cartItemIds.length ||
+      verifiedItems.size !== cartItemIds.length ||
+      cartItemIds.some((id) => !verifiedItems.has(id))
+    ) {
       return json({ error: "Every product must be scanned and verified by staff before online payment." }, 409);
     }
 
