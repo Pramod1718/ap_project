@@ -565,6 +565,12 @@ export default function CustomerCartPage() {
 
       
       setCheckoutStep("payment");
+
+      // Start Razorpay immediately after the bill is created when the
+      // customer selected UPI or card. Counter checkout remains unchanged.
+      if (onlineMethod) {
+        await startOnlinePayment(onlineMethod, generatedBill);
+      }
     } catch (error) {
       console.error("Checkout submission error:", error);
       const detail =
