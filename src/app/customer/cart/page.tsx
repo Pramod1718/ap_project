@@ -193,6 +193,8 @@ export default function CustomerCartPage() {
           contact,
         });
 
+        if (cancelled) return;
+
         const { data: session, error: sessionError } = await supabase
           .from("shopping_sessions")
           .select("id, session_code")
@@ -678,7 +680,9 @@ export default function CustomerCartPage() {
     } catch (error) {
       console.error("Online payment start error:", error);
       setPaymentMessage(
-        "We couldn't start online payment. Your order is unchanged; please try again."
+        error instanceof Error
+          ? error.message
+          : "We couldn't start online payment. Your bill is unchanged; please try again."
       );
       setPaymentBusy(false);
     }
@@ -946,7 +950,7 @@ export default function CustomerCartPage() {
                   </h2>
 
                   <p className="mt-2 text-sm leading-6 text-[#526157]">
-                    Your digital bill is ready. Show this bill at your assigned counter and pay the amount there.
+                    Your bill is ready. Complete your online payment here, or present the bill at your assigned counter if you chose in-store payment.
                   </p>
 
                   {checkoutBill && (
@@ -1049,12 +1053,20 @@ export default function CustomerCartPage() {
                   )}
 
                   {paymentMessage && (
-                    <p
+                    <div
                       role="status"
                       className="mt-4 rounded-xl border border-[#B6A58A]/60 bg-white p-4 text-sm leading-6 text-[#173B2F]"
                     >
-                      {paymentMessage}
-                    </p>
+                      <p>{paymentMessage}</p>
+                      {verificationPending && (
+                        <Link
+                          href="/customer/dashboard"
+                          className="mt-3 inline-flex font-semibold text-[#355E3B] underline hover:text-[#173B2F]"
+                        >
+                          View order status
+                        </Link>
+                      )}
+                    </div>
                   )}
 
                   <div className="mt-6 rounded-xl border border-[#A68A45]/30 bg-white/70 p-4 text-sm leading-6 text-[#526157]">
