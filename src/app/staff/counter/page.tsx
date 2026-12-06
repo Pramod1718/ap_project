@@ -224,7 +224,7 @@ export default function CounterDashboardPage() {
       <div className="mx-auto max-w-7xl">
         <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#A68A45]">PocketMart · Store operations</p>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#765F2D]">PocketMart · Store operations</p>
             <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight sm:text-4xl">Counter dashboard</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[#687368]">Customer requests, collection status, bills and payment records in one counter workspace.</p>
           </div>
@@ -269,7 +269,7 @@ export default function CounterDashboardPage() {
 
         <section className="mb-10">
           <div className="mb-4 flex items-end justify-between gap-3">
-            <div><p className="text-xs font-bold uppercase tracking-wider text-[#A68A45]">Live customer queue</p><h2 className="mt-1 text-2xl font-semibold">Customer product requests</h2></div>
+            <div><p className="text-xs font-bold uppercase tracking-wider text-[#765F2D]">Live customer queue</p><h2 className="mt-1 text-2xl font-semibold">Customer product requests</h2></div>
             <span className="text-sm text-[#687368]">{visibleTasks.length} request(s)</span>
           </div>
           {loading ? <div className="rounded-2xl border border-[#DED7C8] bg-white p-7 text-sm">Loading customer requests…</div> :
@@ -304,7 +304,7 @@ export default function CounterDashboardPage() {
 
         <section className="mb-10">
           <div className="mb-4 flex items-end justify-between gap-3">
-            <div><p className="text-xs font-bold uppercase tracking-wider text-[#A68A45]">Checkout</p><h2 className="mt-1 text-2xl font-semibold">Bills awaiting payment</h2></div>
+            <div><p className="text-xs font-bold uppercase tracking-wider text-[#765F2D]">Checkout</p><h2 className="mt-1 text-2xl font-semibold">Bills awaiting payment</h2></div>
             <span className="text-sm text-[#687368]">{visibleBills.length} bill(s)</span>
           </div>
           {loading ? <div className="rounded-2xl border border-[#DED7C8] bg-white p-7 text-sm">Loading bills…</div> :
@@ -315,7 +315,7 @@ export default function CounterDashboardPage() {
                 const items = billItems.filter((item) => item.bill_id === bill.bill_id);
                 return <article key={bill.bill_id} className="rounded-2xl border border-[#DED7C8] bg-white p-5 shadow-sm sm:p-6">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div><p className="text-xs font-bold uppercase tracking-wider text-[#A68A45]">Bill #{bill.bill_number}</p><p className="mt-2 text-3xl font-semibold">{money(bill.total_amount, bill.currency)}</p><p className="mt-1 text-sm text-[#687368]">{customers[bill.customer_id] || "Customer"} · {bill.item_count} item(s)</p></div>
+                    <div><p className="text-xs font-bold uppercase tracking-wider text-[#765F2D]">Bill #{bill.bill_number}</p><p className="mt-2 text-3xl font-semibold">{money(bill.total_amount, bill.currency)}</p><p className="mt-1 text-sm text-[#687368]">{customers[bill.customer_id] || "Customer"} · {bill.item_count} item(s)</p></div>
                     <span className="rounded-full bg-[#F5F1E7] px-3 py-1.5 text-xs font-bold text-[#765F2D]">{bill.collection_counter || "Counter unassigned"}</span>
                   </div>
                   <div className="mt-4 divide-y divide-[#EEE8DC] border-y border-[#EEE8DC]">
@@ -337,7 +337,7 @@ export default function CounterDashboardPage() {
         </section>
 
         <section>
-          <div className="mb-4"><p className="text-xs font-bold uppercase tracking-wider text-[#A68A45]">Recent receipts</p><h2 className="mt-1 text-2xl font-semibold">Customer bills and payment method</h2></div>
+          <div className="mb-4"><p className="text-xs font-bold uppercase tracking-wider text-[#765F2D]">Recent receipts</p><h2 className="mt-1 text-2xl font-semibold">Customer bills and payment method</h2></div>
           {bills.length === 0 ? <div className="rounded-2xl border border-[#DED7C8] bg-white p-7 text-sm text-[#687368]">No bills have been created for the visible requests yet.</div> :
             <div className="overflow-x-auto rounded-2xl border border-[#DED7C8] bg-white">
               <table className="w-full min-w-[760px] text-left text-sm">
