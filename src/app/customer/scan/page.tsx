@@ -629,7 +629,7 @@ export default function ScanPage() {
 
         <section className="rounded-3xl border border-[#B6A58A]/40 bg-white p-6 shadow-sm sm:p-8">
           <div className="mb-6 text-center">
-            <p className="text-sm font-semibold uppercase tracking-wider text-[#A68A45]">
+            <p className="text-sm font-semibold uppercase tracking-wider text-[#765F2D]">
               PocketMart
             </p>
 
@@ -637,7 +637,7 @@ export default function ScanPage() {
               Scan Your Product
             </h1>
 
-            <p className="mt-2 text-sm text-gray-600">
+            <p className="mt-2 text-sm text-[#526157]">
               Scan a product barcode to view its details.
             </p>
 
@@ -694,7 +694,7 @@ export default function ScanPage() {
 
           {product && (
             <div className="mt-7 rounded-2xl border border-[#B6A58A]/50 bg-[#F7F5EE] p-5">
-              <p className="mb-4 text-sm font-semibold uppercase tracking-wider text-[#A68A45]">
+              <p className="mb-4 text-sm font-semibold uppercase tracking-wider text-[#765F2D]">
                 Product Found
               </p>
 
@@ -713,7 +713,7 @@ export default function ScanPage() {
               </h2>
 
               {product.brand && (
-                <p className="mt-1 text-gray-600">
+                <p className="mt-1 text-[#526157]">
                   Brand: {product.brand}
                 </p>
               )}
@@ -725,12 +725,12 @@ export default function ScanPage() {
               )}
 
               {product.unit && (
-                <p className="mt-2 text-sm text-gray-600">
+                <p className="mt-2 text-sm text-[#526157]">
                   Unit: {product.unit}
                 </p>
               )}
 
-              <p className="mt-3 text-xs text-gray-500">
+              <p className="mt-3 text-xs text-[#665F52]">
                 Barcode: {product.barcode}
               </p>
 
@@ -801,7 +801,7 @@ export default function ScanPage() {
           {cartLoading ? (
             <CartItemsSkeleton />
           ) : cart.length === 0 ? (
-            <p className="mt-6 rounded-xl bg-[#F7F5EE] p-6 text-center text-gray-600">
+            <p className="mt-6 rounded-xl bg-[#F7F5EE] p-6 text-center text-[#526157]">
               Your cart is empty. Scan a product to get started.
             </p>
           ) : (
@@ -834,7 +834,7 @@ export default function ScanPage() {
                           {cartProduct.name}
                         </h3>
 
-                        <p className="mt-1 text-sm text-gray-600">
+                        <p className="mt-1 text-sm text-[#526157]">
                           ₹{Number(cartProduct.price).toFixed(2)} each
                         </p>
 
@@ -924,13 +924,13 @@ export default function ScanPage() {
               </span>
             </div>
 
-            <p className="mt-2 text-xs text-gray-500">
+            <p className="mt-2 text-xs text-[#665F52]">
               This is your cart estimate. Only requested products are eligible for checkout.
             </p>
           </div>
         </section>
 
-        <p className="mt-5 text-center text-sm text-gray-500">
+        <p className="mt-5 text-center text-sm text-[#665F52]">
           Scan. Select. Collect.
         </p>
       </div>
