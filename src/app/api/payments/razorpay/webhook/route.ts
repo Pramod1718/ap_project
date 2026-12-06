@@ -87,20 +87,7 @@ export async function POST(request: Request) {
     }
 
     if (event.event === "payment.failed") {
-      const { error: failureUpdateError } = await admin
-        .from("payments")
-        .update({
-          status: "failed",
-          provider_payment_id: paymentData.id,
-        })
-        .eq("id", payment.id)
-        .eq("status", "pending");
-
-      if (failureUpdateError) {
-        console.error("Failed payment status update failed:", failureUpdateError);
-        return NextResponse.json({ error: "Payment failure event could not be recorded." }, { status: 500 });
-      }
-
+      // Keep the order pending so Razorpay Checkout can retry with the same order.
       return NextResponse.json({ received: true });
     }
 
