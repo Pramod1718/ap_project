@@ -1018,7 +1018,7 @@ export default function CustomerCartPage() {
                       </h3>
                       <p className="mt-2 text-sm leading-6 text-[#526157]">
                         {selectedOnlineMethod === "upi"
-                          ? "Continue to Razorpay Checkout to choose a supported UPI app or enter your UPI ID."
+                          ? "Continue to Razorpay Checkout to choose a supported UPI app and complete payment securely."
                           : "Continue to Razorpay Checkout to securely enter your debit or credit card details."}
                       </p>
                       <div className="mt-4 flex items-center justify-between rounded-xl bg-[#F7F5EE] p-4">
