@@ -100,6 +100,7 @@ export default function ResetPasswordPage() {
 
     return () => {
       active = false;
+      unsubscribe?.();
     };
   }, []);
 
