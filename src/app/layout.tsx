@@ -73,7 +73,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={\`\${lato.variable} \${playfairDisplay.variable} h-full antialiased\`}
+      className={[
+        lato.variable,
+        playfairDisplay.variable,
+        "h-full",
+        "antialiased",
+      ].join(" ")}
     >
       <body className="min-h-full flex flex-col">
         <MotionProvider />
