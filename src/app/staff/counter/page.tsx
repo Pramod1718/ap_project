@@ -22,18 +22,6 @@ type CounterTask = {
     products: { name: string; barcode: string; brand: string | null } | null;
   } | null;
 };
-type Bill = {
-  id: string;
-  bill_number: number;
-  cart_id: string;
-  customer_id: string;
-  subtotal: number | string;
-  gst_total: number | string;
-  total_amount: number | string;
-  currency: string;
-  status: string;
-  created_at: string;
-};
 type BillItem = {
   id: string;
   bill_id: string;
@@ -43,13 +31,6 @@ type BillItem = {
   gst_rate: number | string;
   gst_amount: number | string;
   line_total: number | string;
-};
-type Payment = {
-  bill_id: string;
-  status: string;
-  payment_method: string;
-  payment_channel: string;
-  paid_at: string | null;
 };
 type PaymentQueueBill = {
   bill_id: string;
@@ -71,22 +52,10 @@ const filters: CounterFilter[] = ["All counters", "Counter 1", "Counter 2", "Cou
 const money = (amount: number | string, currency = "INR") =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: currency || "INR" }).format(Number(amount || 0));
 
-function paymentLabel(payment?: Payment) {
-  if (!payment) return "Awaiting payment";
-  if (payment.status !== "success") return "Payment not completed";
-  if (payment.payment_method?.toLowerCase() === "cash") return "Paid in cash";
-  if (payment.payment_method?.toLowerCase() === "upi" || payment.payment_channel === "online") return "Paid online";
-  return `Paid · ${payment.payment_method || payment.payment_channel || "Recorded"}`;
-}
-
 export default function CounterDashboardPage() {
   const router = useRouter();
   const [tasks, setTasks] = useState<CounterTask[]>([]);
-  const [bills, setBills] = useState<Bill[]>([]);
-  const [billItems, setBillItems] = useState<BillItem[]>([]);
-  const [payments, setPayments] = useState<Payment[]>([]);
   const [paymentQueue, setPaymentQueue] = useState<PaymentQueueBill[]>([]);
-  const [customers, setCustomers] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState<CounterFilter>("All counters");
   const [methods, setMethods] = useState<Record<string, "cash" | "upi">>({});
   const [loading, setLoading] = useState(true);
@@ -300,19 +269,6 @@ export default function CounterDashboardPage() {
             </div>}
         </section>
 
-        <section>
-          <div className="mb-4"><p className="text-xs font-bold uppercase tracking-wider text-[#765F2D]">Recent receipts</p><h2 className="mt-1 text-2xl font-semibold">Customer bills and payment method</h2></div>
-          {bills.length === 0 ? <div className="rounded-2xl border border-[#DED7C8] bg-white p-7 text-sm text-[#687368]">No bills have been created for the visible requests yet.</div> :
-            <div className="overflow-x-auto rounded-2xl border border-[#DED7C8] bg-white">
-              <table className="w-full min-w-[760px] text-left text-sm">
-                <thead className="bg-[#F0EDE3] text-xs uppercase tracking-wider text-[#687368]"><tr><th className="p-4">Bill</th><th className="p-4">Customer</th><th className="p-4">Amount</th><th className="p-4">Payment method</th><th className="p-4">Bill status</th><th className="p-4">Date</th></tr></thead>
-                <tbody>{bills.map((bill) => {
-                  const payment = paymentByBill.get(bill.id);
-                  return <tr key={bill.id} className="border-t border-[#EEE8DC]"><td className="p-4 font-semibold">#{bill.bill_number}</td><td className="p-4">{customers[bill.customer_id] || "Customer"}</td><td className="p-4 font-semibold">{money(bill.total_amount, bill.currency)}</td><td className="p-4">{paymentLabel(payment)}</td><td className="p-4 capitalize">{bill.status}</td><td className="p-4 whitespace-nowrap">{new Date(bill.created_at).toLocaleString("en-IN")}</td></tr>;
-                })}</tbody>
-              </table>
-            </div>}
-        </section>
         <p className="mt-7 text-center text-xs text-[#7A817B]">Dashboard refreshes automatically every 10 seconds. Customer collection can be confirmed after payment is recorded.</p>
       </div>
     </main>
