@@ -1,4 +1,5 @@
-/* Keep the staff and administrator welcome panel inside its own desktop column. */
+/* Keep staff and administrator welcome copy in the right-hand green panel.
+   The login form remains in its own left column, above neither text nor controls. */
 @media (min-width: 701px) {
   .pm-auth-authCard:not(.pm-auth-customerCard) .pm-auth-blade {
     left: 48%;
@@ -8,24 +9,44 @@
   .pm-auth-authCard:not(.pm-auth-customerCard) .pm-auth-welcomeContent {
     position: absolute;
     top: 0;
-    left: 0;
+    left: 52%;
     z-index: 2;
+    display: flex;
     box-sizing: border-box;
-    width: 100%;
+    width: 44%;
     height: 100%;
-    padding: 42px clamp(18px, 3vw, 42px);
+    justify-content: center;
+    padding: 38px 3% 38px 4%;
     overflow-wrap: anywhere;
   }
 
-  .pm-auth-authCard:not(.pm-auth-customerCard) .pm-auth-welcomeTitle,
+  .pm-auth-authCard:not(.pm-auth-customerCard) .pm-auth-welcomeTitle {
+    max-width: 100%;
+    font-size: clamp(30px, 3.2vw, 48px);
+    line-height: 1.08;
+  }
+
   .pm-auth-authCard:not(.pm-auth-customerCard) .pm-auth-welcomeText {
     max-width: 100%;
+    font-size: clamp(11px, 1vw, 13px);
+  }
+
+  .pm-auth-authCard:not(.pm-auth-customerCard) .pm-auth-formPanel {
+    z-index: 3;
+    box-sizing: border-box;
+    width: 43%;
   }
 }
 
 @media (min-width: 701px) and (max-width: 900px) {
   .pm-auth-authCard:not(.pm-auth-customerCard) .pm-auth-welcomeContent {
-    padding-right: 18px;
-    padding-left: 18px;
+    left: 52%;
+    width: 44%;
+    padding-right: 3%;
+    padding-left: 3%;
+  }
+
+  .pm-auth-authCard:not(.pm-auth-customerCard) .pm-auth-welcomeTitle {
+    font-size: clamp(26px, 3.8vw, 34px);
   }
 }
