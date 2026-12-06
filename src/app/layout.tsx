@@ -5,6 +5,7 @@ import { CommandMenu } from "@/components/ui/command-menu";
 import { MotionProvider } from "@/components/ui/motion-provider";
 import "./globals.css";
 import "./auth.css";
+import "./auth-overrides.css";
 import "./site.css";
 import "./experience.css";
 import "lenis/dist/lenis.css";
