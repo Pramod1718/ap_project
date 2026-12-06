@@ -25,7 +25,7 @@ export default function ContactPage() {
   return (
     <main className="pm-public-page">
       <article className="pm-public-content">
-        <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-[#A68A45]">
+        <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-[#765F2D]">
           PocketMart · We&apos;re here to help
         </p>
         <h1>Contact us</h1>
