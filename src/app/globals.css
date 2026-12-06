@@ -937,3 +937,37 @@ body {
     color: #687368;
   }
 }
+
+/* PocketMart uses a light storefront theme regardless of the device preference. */
+:root {
+  color-scheme: light;
+  --background: #f7f5ee;
+  --foreground: #26372d;
+}
+
+html,
+body {
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #f7f5ee;
+    --foreground: #26372d;
+  }
+
+  .pm-field-label {
+    color: #304539;
+  }
+
+  .pm-field-control {
+    border-color: #dcd8cc;
+    color: #26372d;
+    background: #fdfcf9;
+  }
+
+  .pm-field-control::placeholder,
+  .pm-field-help {
+    color: #687368;
+  }
+}
