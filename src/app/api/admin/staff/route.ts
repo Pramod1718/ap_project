@@ -10,8 +10,18 @@ function json(body: object, status = 200) {
 
 function sameOrigin(request: NextRequest) {
   const origin = request.headers.get("origin");
-  if (!origin) return false;
-  try { return new URL(origin).origin === new URL(request.url).origin; } catch { return false; }
+  if (origin) {
+    try {
+      return new URL(origin).origin === new URL(request.url).origin;
+    } catch {
+      return false;
+    }
+  }
+
+  // Same-origin GET requests may omit Origin. Fetch Metadata confirms the
+  // browser initiated the request from this site.
+  return request.method === "GET" &&
+    request.headers.get("sec-fetch-site") === "same-origin";
 }
 
 async function authorize(request: NextRequest) {
