@@ -231,3 +231,25 @@
     bottom: max(0.65rem, env(safe-area-inset-bottom));
   }
 }
+
+/* Checkout stage transitions respect reduced-motion preferences. */
+.pm-checkout-enter {
+  animation: pm-checkout-enter 420ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+@keyframes pm-checkout-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-checkout-enter {
+    animation: none;
+  }
+}
