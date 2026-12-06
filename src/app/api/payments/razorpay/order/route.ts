@@ -169,7 +169,7 @@ export async function POST(request: NextRequest) {
       amount,
       currency: bill.currency,
       receipt: `pm-${String(bill.bill_number)}-${bill.id.slice(0, 8)}`,
-      payment_capture: true,
+      payment: { capture: "automatic" },
       notes: {
         pocketmart_bill_id: bill.id,
         pocketmart_customer_id: authData.user.id,
