@@ -100,9 +100,9 @@ export default function CustomerLatestBill() {
     <section ref={cardRef} data-gsap-dashboard aria-labelledby="latest-bill-title" className="mb-6 rounded-2xl border border-[#D9D1C1] bg-white p-5 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#A68A45]">Your latest bill</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#765F2D]">Your latest bill</p>
           <h2 id="latest-bill-title" className="mt-1 text-xl font-bold text-[#173B2F]">Bill #{bill.bill_number}</h2>
-          <p className="mt-1 text-xs text-[#778178]">{new Date(bill.created_at).toLocaleString("en-IN")}</p>
+          <p className="mt-1 text-xs text-[#665F52]">{new Date(bill.created_at).toLocaleString("en-IN")}</p>
         </div>
         <span className={paid ? "rounded-full bg-[#E5EFE3] px-3 py-1 text-xs font-semibold text-[#2E653C]" : "rounded-full bg-[#F5EBD2] px-3 py-1 text-xs font-semibold text-[#765F2D]"}>
           {paid ? "Paid at counter" : bill.status === "pending" ? "Awaiting counter payment" : bill.status}
@@ -131,7 +131,7 @@ export default function CustomerLatestBill() {
         >
           Download receipt PDF
         </button>
-        <p className="mt-2 text-center text-xs text-[#778178]">A copy of this receipt is available here in your dashboard.</p>
+        <p className="mt-2 text-center text-xs text-[#665F52]">A copy of this receipt is available here in your dashboard.</p>
       </div>
     </section>
   );
