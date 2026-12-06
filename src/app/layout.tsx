@@ -1,10 +1,10 @@
-
 import type { Metadata, Viewport } from "next";
 import { Lato, Playfair_Display } from "next/font/google";
 import { CommandMenu } from "@/components/ui/command-menu";
 import { MotionProvider } from "@/components/ui/motion-provider";
 import "./globals.css";
 import "./auth.css";
+import "./auth-overrides.css";
 import "./site.css";
 import "./experience.css";
 import "lenis/dist/lenis.css";
@@ -73,7 +73,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${lato.variable} ${playfairDisplay.variable} h-full antialiased`}
+      className={\`\${lato.variable} \${playfairDisplay.variable} h-full antialiased\`}
     >
       <body className="min-h-full flex flex-col">
         <MotionProvider />
