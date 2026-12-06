@@ -53,6 +53,7 @@ type RazorpayOptions = {
   order_id: string;
   handler: (response: RazorpaySuccessResponse) => void | Promise<void>;
   method?: "upi" | "card";
+  prefill?: { name?: string; email?: string; contact?: string };
   theme?: { color: string };
   modal?: {
     ondismiss?: () => void;
@@ -129,6 +130,11 @@ export default function CustomerCartPage() {
   const [verificationPending, setVerificationPending] = useState(false);
   const [selectedOnlineMethod, setSelectedOnlineMethod] = useState<"upi" | "card" | null>(null);
   const [onlineOrderCreated, setOnlineOrderCreated] = useState(false);
+  const [customerPrefill, setCustomerPrefill] = useState<{
+    name?: string;
+    email?: string;
+    contact?: string;
+  } | null>(null);
 
   useEffect(
     () => () => {
@@ -162,6 +168,30 @@ export default function CustomerCartPage() {
           router.replace("/login");
           return;
         }
+
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("full_name, phone")
+          .eq("id", authData.user.id)
+          .maybeSingle();
+
+        const rawPhone = String(profile?.phone ?? "").trim();
+        const phoneDigits = rawPhone.replace(/\D/g, "");
+        const contact = rawPhone.startsWith("+")
+          ? rawPhone.replace(/[^+\d]/g, "")
+          : phoneDigits.length === 10
+            ? `+91${phoneDigits}`
+            : phoneDigits.length === 12 && phoneDigits.startsWith("91")
+              ? `+${phoneDigits}`
+              : phoneDigits.length === 11 && phoneDigits.startsWith("0")
+                ? `+91${phoneDigits.slice(1)}`
+                : undefined;
+
+        setCustomerPrefill({
+          name: profile?.full_name || undefined,
+          email: authData.user.email || undefined,
+          contact,
+        });
 
         const { data: session, error: sessionError } = await supabase
           .from("shopping_sessions")
@@ -587,7 +617,8 @@ export default function CustomerCartPage() {
         name: "PocketMart",
         description: `Bill #${bill.bill_number}`,
         order_id: orderData.orderId,
-        method,
+        method: customerPrefill?.email && customerPrefill?.contact ? method : undefined,
+        prefill: customerPrefill ?? undefined,
         theme: { color: "#355E3B" },
         handler: async (response) => {
           try {
