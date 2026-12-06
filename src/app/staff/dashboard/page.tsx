@@ -748,9 +748,7 @@ export default function StaffDashboard() {
     }
   }
 
-  const dayStart = new Date();
-  dayStart.setHours(0, 0, 0, 0);
-  const dayStartTime = dayStart.getTime();
+  const dayStartTime = now > 0 ? new Date(now).setHours(0, 0, 0, 0) : 0;
   const tasksToday = tasks.filter(
     (task) => new Date(task.requested_at).getTime() >= dayStartTime
   );
