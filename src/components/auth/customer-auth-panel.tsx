@@ -32,7 +32,7 @@ async function isPasswordFoundInBreaches(password: string): Promise<boolean> {
   }
 
   const matches = await response.text();
-  return matches.split(/\\r?\\n/).some((line) => {
+  return matches.split(/\r?\n/).some((line) => {
     const [candidateSuffix, count] = line.trim().split(":");
     return (
       candidateSuffix?.toUpperCase() === suffix &&
@@ -97,6 +97,7 @@ export default function CustomerAuthPanel() {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [isCreatingAccount, setIsCreatingAccount] = useState(false);
+  const [isCheckingPassword, setIsCheckingPassword] = useState(false);
   const [signupError, setSignupError] = useState("");
   const [signupSuccess, setSignupSuccess] = useState("");
 
@@ -275,6 +276,7 @@ export default function CustomerAuthPanel() {
 
     try {
       let passwordIsCompromised: boolean;
+      setIsCheckingPassword(true);
       try {
         passwordIsCompromised = await isPasswordFoundInBreaches(password);
       } catch {
@@ -282,6 +284,8 @@ export default function CustomerAuthPanel() {
           "We couldn't complete the password security check. Please check your connection and try again.",
         );
         return;
+      } finally {
+        setIsCheckingPassword(false);
       }
 
       if (passwordIsCompromised) {
@@ -702,7 +706,7 @@ export default function CustomerAuthPanel() {
                   disabled={isCreatingAccount}
                   className={"pm-auth-primaryButton"}
                 >
-                  {isCreatingAccount ? "Checking password..." : "Create account"}
+                  {isCreatingAccount ? (isCheckingPassword ? "Checking password..." : "Creating account...") : "Create account"}
                 </button>
               </form>
 
