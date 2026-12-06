@@ -77,7 +77,24 @@ export async function POST(request: Request) {
     }
 
     if (event.event === "payment.failed") {
-      return NextResponse.json({ received: true });
+      const { error: failedUpdateError } = await admin
+        .from("payments")
+        .update({
+          status: "failed",
+          provider_payment_id: paymentData.id,
+        })
+        .eq("id", payment.id)
+        .eq("status", "pending");
+
+      if (failedUpdateError) {
+        console.error("Webhook failed-payment update error:", failedUpdateError.message);
+        return NextResponse.json(
+          { error: "Payment failure status could not be saved." },
+          { status: 500 }
+        );
+      }
+
+      return NextResponse.json({ received: true, updated: true });
     }
 
     if (
