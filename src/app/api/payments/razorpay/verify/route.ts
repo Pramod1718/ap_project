@@ -119,7 +119,7 @@ export async function POST(request: Request) {
     }
 
     const method = providerPayment.method;
-    if (method !== "upi" && method !== "card") {
+    if (method !== "upi" && method !== "card" && method !== "netbanking") {
       return NextResponse.json({ error: "This payment method is not supported for this checkout." }, { status: 400 });
     }
 
