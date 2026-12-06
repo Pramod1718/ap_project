@@ -8,10 +8,13 @@ type TaskStatus = "pending" | "accepted" | "verified" | "delivered" | "cancelled
 type CounterTask = {
   id: string;
   customer_id: string;
+  customer_name: string;
   assigned_staff_id: string | null;
   status: TaskStatus;
   collection_counter: string | null;
   requested_at: string;
+  bill_status: string | null;
+  payment_status: string | null;
   cart_items: {
     cart_id: string;
     quantity: number;
@@ -57,6 +60,10 @@ type PaymentQueueBill = {
   currency: string;
   item_count: number;
   collection_counter: string | null;
+  customer_name: string;
+  subtotal: number | string;
+  gst_total: number | string;
+  items: BillItem[];
 };
 type CounterFilter = "All counters" | "Counter 1" | "Counter 2" | "Counter 3";
 const filters: CounterFilter[] = ["All counters", "Counter 1", "Counter 2", "Counter 3"];
@@ -109,56 +116,17 @@ export default function CounterDashboardPage() {
       if (assurance?.currentLevel !== "aal2") { router.replace("/admin/login"); return; }
     }
 
-    const [taskResult, queueResult] = await Promise.all([
-      supabase.from("staff_tasks").select(`
-        id,customer_id,assigned_staff_id,status,collection_counter,requested_at,
-        cart_items (cart_id,quantity,price_at_addition,products (name,barcode,brand))
-      `).in("status", ["pending", "accepted", "verified", "delivered", "cancelled"])
-        .order("requested_at", { ascending: false }).limit(250),
-      supabase.rpc("get_staff_counter_payment_queue"),
-    ]);
-
-    if (taskResult.error) setError(taskResult.error.message);
-    else setTasks((taskResult.data || []) as unknown as CounterTask[]);
-    if (queueResult.error) setError(queueResult.error.message);
-    else setPaymentQueue((queueResult.data || []) as PaymentQueueBill[]);
-
-    const taskRows = (taskResult.data || []) as unknown as CounterTask[];
-    const cartIds = [...new Set(taskRows.map((task) => task.cart_items?.cart_id).filter((id): id is string => Boolean(id)))];
-    const customerIds = [...new Set(taskRows.map((task) => task.customer_id))];
-
-    if (customerIds.length) {
-      const { data: profileRows } = await supabase.from("profiles").select("id,full_name").in("id", customerIds);
-      const names: Record<string, string> = {};
-      (profileRows || []).forEach((row) => { names[row.id] = row.full_name || "Customer"; });
-      setCustomers(names);
-    } else setCustomers({});
-
-    if (cartIds.length) {
-      const { data: billRows, error: billError } = await supabase.from("bills")
-        .select("id,bill_number,cart_id,customer_id,subtotal,gst_total,total_amount,currency,status,created_at")
-        .in("cart_id", cartIds).order("created_at", { ascending: false });
-      if (billError) setError(billError.message);
-      const foundBills = (billRows || []) as Bill[];
-      setBills(foundBills);
-      const billIds = foundBills.map((bill) => bill.id);
-      if (billIds.length) {
-        const [itemsResult, paymentResult] = await Promise.all([
-          supabase.from("bill_items").select("id,bill_id,product_name,quantity,unit_price,gst_rate,gst_amount,line_total").in("bill_id", billIds),
-          supabase.from("payments").select("bill_id,status,payment_method,payment_channel,paid_at").in("bill_id", billIds).order("created_at", { ascending: false }),
-        ]);
-        if (itemsResult.error) setError(itemsResult.error.message);
-        else setBillItems((itemsResult.data || []) as BillItem[]);
-        if (paymentResult.error) setError(paymentResult.error.message);
-        else {
-          const latestByBill = new Map<string, Payment>();
-          ((paymentResult.data || []) as Payment[]).forEach((payment) => {
-            if (!latestByBill.has(payment.bill_id)) latestByBill.set(payment.bill_id, payment);
-          });
-          setPayments([...latestByBill.values()]);
-        }
-      } else { setBillItems([]); setPayments([]); }
-    } else { setBills([]); setBillItems([]); setPayments([]); }
+    const { data: dashboardData, error: dashboardError } = await supabase.rpc("get_staff_counter_dashboard");
+    if (dashboardError) {
+      setError(dashboardError.message);
+      setTasks([]);
+      setPaymentQueue([]);
+    } else {
+      const payload = (dashboardData || {}) as { tasks?: CounterTask[]; payment_queue?: PaymentQueueBill[] };
+      setError("");
+      setTasks(payload.tasks || []);
+      setPaymentQueue(payload.payment_queue || []);
+    }
 
     setLoading(false);
   }, [router]);
@@ -177,8 +145,6 @@ export default function CounterDashboardPage() {
     () => filter === "All counters" ? paymentQueue : paymentQueue.filter((bill) => bill.collection_counter === filter),
     [paymentQueue, filter],
   );
-  const billByCart = useMemo(() => new Map(bills.map((bill) => [bill.cart_id, bill])), [bills]);
-  const paymentByBill = useMemo(() => new Map(payments.map((payment) => [payment.bill_id, payment])), [payments]);
   const stats = {
     requests: tasks.filter((task) => ["pending", "accepted", "verified"].includes(task.status)).length,
     ready: tasks.filter((task) => task.status === "verified").length,
@@ -210,7 +176,7 @@ export default function CounterDashboardPage() {
     setSavingId(task.id);
     setError(""); setMessage("");
     const supabase = createClient();
-    const { data, error: updateError } = await supabase.rpc("mark_staff_task_delivered_at_counter", { p_task_id: task.id });
+    const { data, error: updateError } = await supabase.rpc("mark_staff_task_delivered", { p_task_id: task.id });
     if (updateError || !data?.success) setError(updateError?.message || "Could not update the collection status.");
     else {
       setMessage(`${task.cart_items?.products?.name || "Product"} marked as collected by the customer.`);
@@ -280,10 +246,9 @@ export default function CounterDashboardPage() {
                 <tbody>
                   {visibleTasks.map((task) => {
                     const product = task.cart_items?.products;
-                    const bill = task.cart_items?.cart_id ? billByCart.get(task.cart_items.cart_id) : undefined;
-                    const paid = bill?.status === "paid" || (bill ? paymentByBill.get(bill.id)?.status === "success" : false);
+                    const paid = task.bill_status === "paid" || task.payment_status === "success";
                     return <tr key={task.id} className="border-t border-[#EEE8DC] align-top">
-                      <td className="p-4 font-semibold">{customers[task.customer_id] || "Customer"}</td>
+                      <td className="p-4 font-semibold">{task.customer_name || "Customer"}</td>
                       <td className="p-4"><div className="font-semibold">{product?.name || "Product"}</div><div className="mt-1 text-xs text-[#7A817B]">{product?.brand || ""} {product?.barcode ? `· ${product.barcode}` : ""}</div></td>
                       <td className="p-4 tabular-nums">{task.cart_items?.quantity ?? "—"}</td>
                       <td className="p-4">{task.collection_counter || "Not assigned"}</td>
@@ -311,17 +276,16 @@ export default function CounterDashboardPage() {
             visibleBills.length === 0 ? <div className="rounded-2xl border border-[#DED7C8] bg-white p-8 text-sm text-[#687368]">No bills are waiting for payment.</div> :
             <div className="grid gap-4 xl:grid-cols-2">
               {visibleBills.map((bill) => {
-                const customerBill = bills.find((row) => row.id === bill.bill_id);
-                const items = billItems.filter((item) => item.bill_id === bill.bill_id);
+                const items = bill.items || [];
                 return <article key={bill.bill_id} className="rounded-2xl border border-[#DED7C8] bg-white p-5 shadow-sm sm:p-6">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div><p className="text-xs font-bold uppercase tracking-wider text-[#765F2D]">Bill #{bill.bill_number}</p><p className="mt-2 text-3xl font-semibold">{money(bill.total_amount, bill.currency)}</p><p className="mt-1 text-sm text-[#687368]">{customers[bill.customer_id] || "Customer"} · {bill.item_count} item(s)</p></div>
+                    <div><p className="text-xs font-bold uppercase tracking-wider text-[#765F2D]">Bill #{bill.bill_number}</p><p className="mt-2 text-3xl font-semibold">{money(bill.total_amount, bill.currency)}</p><p className="mt-1 text-sm text-[#687368]">{bill.customer_name || "Customer"} · {bill.item_count} item(s)</p></div>
                     <span className="rounded-full bg-[#F5F1E7] px-3 py-1.5 text-xs font-bold text-[#765F2D]">{bill.collection_counter || "Counter unassigned"}</span>
                   </div>
                   <div className="mt-4 divide-y divide-[#EEE8DC] border-y border-[#EEE8DC]">
                     {items.length ? items.map((item) => <div key={item.id} className="flex justify-between gap-4 py-3 text-sm"><span>{item.product_name} × {item.quantity}</span><span className="font-semibold tabular-nums">{money(item.line_total, bill.currency)}</span></div>) : <p className="py-3 text-sm text-[#7A817B]">Bill item details are not available.</p>}
                   </div>
-                  {customerBill && <div className="mt-3 space-y-1 text-sm text-[#687368]"><div className="flex justify-between"><span>Subtotal</span><span>{money(customerBill.subtotal, bill.currency)}</span></div><div className="flex justify-between"><span>GST</span><span>{money(customerBill.gst_total, bill.currency)}</span></div><div className="flex justify-between font-bold text-[#173B2F]"><span>Total</span><span>{money(customerBill.total_amount, bill.currency)}</span></div></div>}
+                  <div className="mt-3 space-y-1 text-sm text-[#687368]"><div className="flex justify-between"><span>Subtotal</span><span>{money(bill.subtotal, bill.currency)}</span></div><div className="flex justify-between"><span>GST</span><span>{money(bill.gst_total, bill.currency)}</span></div><div className="flex justify-between font-bold text-[#173B2F]"><span>Total</span><span>{money(bill.total_amount, bill.currency)}</span></div></div>
                   <label className="mt-4 block text-sm font-semibold">Payment received as
                     <select value={methods[bill.bill_id] || "cash"} onChange={(event) => setMethods((current) => ({ ...current, [bill.bill_id]: event.target.value as "cash" | "upi" }))}
                       className="mt-2 block min-h-12 w-full rounded-xl border border-[#CFC5B2] bg-white px-3 text-[#173B2F]"><option value="cash">Cash</option><option value="upi">Online / UPI</option></select>
