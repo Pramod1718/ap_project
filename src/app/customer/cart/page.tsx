@@ -1004,10 +1004,14 @@ export default function CustomerCartPage() {
                         <button
                           type="button"
                           onClick={() => checkoutBill && void startOnlinePayment(checkoutBill)}
-                          disabled={paymentBusy || !checkoutBill}
+                          disabled={paymentBusy || verificationPending || !checkoutBill}
                           className="mt-4 min-h-12 w-full rounded-full bg-[#355E3B] px-5 py-3 font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                          {paymentBusy ? "Processing..." : "Retry online payment"}
+                          {verificationPending
+                            ? "Waiting for payment confirmation..."
+                            : paymentBusy
+                              ? "Processing..."
+                              : "Retry online payment"}
                         </button>
                       </>
                     ) : (
