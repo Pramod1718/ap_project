@@ -16,6 +16,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Please sign in to continue." }, { status: 401 });
     }
 
+    const { data: rateLimitAllowed, error: rateLimitError } = await supabase.rpc(
+      "consume_api_rate_limit",
+      { p_action: "payments:razorpay-order" }
+    );
+
+    if (rateLimitError) {
+      console.error("Payment rate-limit check failed:", rateLimitError);
+      return NextResponse.json({ error: "Payment service is temporarily unavailable." }, { status: 503 });
+    }
+
+    if (!rateLimitAllowed) {
+      return NextResponse.json(
+        { error: "Too many payment requests. Please wait a moment and try again." },
+        { status: 429, headers: { "Retry-After": "60" } }
+      );
+    }
+
     const body = await request.json().catch(() => null);
     const billId = typeof body?.billId === "string" ? body.billId : "";
     const paymentMethod = body?.paymentMethod;
