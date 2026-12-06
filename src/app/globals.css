@@ -902,3 +902,38 @@ h1, h2, h3, h4, h5, h6 {
 
 @media (max-width:1023px) { .pm-customer-content > main { padding-top:5.5rem!important; } }
 @media (min-width:1024px) { .pm-customer-content > main { padding-top:5.25rem!important; } }
+
+
+/* PocketMart is a light-theme-only storefront. Ignore the device dark-mode preference. */
+:root {
+  color-scheme: light;
+  --background: #f7f5ee;
+  --foreground: #26372d;
+}
+
+html,
+body {
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #f7f5ee;
+    --foreground: #26372d;
+  }
+
+  .pm-field-label {
+    color: #304539;
+  }
+
+  .pm-field-control {
+    border-color: #dcd8cc;
+    color: #26372d;
+    background: #fdfcf9;
+  }
+
+  .pm-field-control::placeholder,
+  .pm-field-help {
+    color: #687368;
+  }
+}
