@@ -11,7 +11,7 @@ export default function ThankYouPage() {
   return (
     <main className="pm-public-page">
       <section className="pm-public-content" aria-labelledby="thank-you-title">
-        <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-[#A68A45]">
+        <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-[#765F2D]">
           PocketMart · Scan. Select. Collect.
         </p>
         <h1 id="thank-you-title">Thanks for reaching out.</h1>
