@@ -846,23 +846,33 @@ export default function CustomerCartPage() {
                 </div>
               </div>
             ) : checkoutStep === "payment-choice" ? (
-              <div className="pm-checkout-enter mx-auto max-w-xl rounded-[28px] border border-[#B6A58A]/50 bg-[#F7F5EE] p-5 shadow-sm sm:p-8">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-semibold uppercase tracking-wider text-[#765F2D]">
-                    PocketMart checkout
+              <div className="pm-checkout-enter mx-auto max-w-[420px] overflow-hidden rounded-[30px] border border-[#B6A58A]/60 bg-white shadow-[0_18px_50px_rgba(23,59,47,0.12)]">
+                <header className="bg-[#173B2F] px-5 py-6 text-white">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm font-semibold uppercase tracking-wider text-[#D7C79E]">
+                      PocketMart checkout
+                    </p>
+                    <span className="rounded-full border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white">
+                      Secure payment
+                    </span>
+                  </div>
+                  <h2 className="mt-3 text-2xl font-bold text-white">
+                    Choose how to pay
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-[#E6EDE3]">
+                    Your bill is generated after staff verifies your collected products. You can pay online or at the store counter.
                   </p>
-                  <span className="rounded-full border border-[#B6A58A]/60 bg-white px-3 py-1.5 text-xs font-semibold text-[#355E3B]">
-                    Secure payment
-                  </span>
-                </div>
-                <h2 className="mt-3 text-2xl font-bold text-[#173B2F] sm:text-3xl">
-                  Choose how to pay
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-[#526157]">
-                  Your bill is generated after staff verifies your collected products. You can pay online or at the store counter.
-                </p>
+                  <div className="mt-5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider">
+                    <span className="rounded-full bg-[#E5EFE3] px-2.5 py-1.5 text-[#173B2F]">01 Bill</span>
+                    <span className="h-px flex-1 bg-white/35" />
+                    <span className="rounded-full bg-[#D8C99F] px-2.5 py-1.5 text-[#173B2F]">02 Pay</span>
+                    <span className="h-px flex-1 bg-white/35" />
+                    <span className="rounded-full border border-white/35 px-2.5 py-1.5 text-white/85">03 Done</span>
+                  </div>
+                </header>
 
-                <div className="mt-6 rounded-2xl border border-[#B6A58A]/50 bg-white p-4 sm:p-5">
+                <div className="bg-[#F7F5EE] p-5 sm:p-6">
+                <div className="mt-1 rounded-2xl border border-[#B6A58A]/50 bg-white p-4 sm:p-5">
                   <div className="flex justify-between gap-3 text-sm text-[#526157]">
                     <span>Verified products</span>
                     <strong className="text-[#173B2F]">{submittedItems.length}</strong>
@@ -937,6 +947,7 @@ export default function CustomerCartPage() {
                 >
                   Back
                 </button>
+                </div>
               </div>
             ) : checkoutStep === "payment" ? (
               <div className="mx-auto max-w-2xl">
