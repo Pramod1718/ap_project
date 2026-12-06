@@ -553,6 +553,7 @@ export default function CustomerCartPage() {
       };
       setCheckoutBill(generatedBill);
       setSelectedOnlineMethod(onlineMethod ?? null);
+      setOnlineOrderCreated(false);
       setPaymentMessage("");
       setVerificationPending(false);
 
@@ -581,7 +582,6 @@ export default function CustomerCartPage() {
     if (!bill || paymentBusy || verificationPending) return;
 
     setSelectedOnlineMethod(method);
-    setOnlineOrderCreated(false);
     setPaymentBusy(true);
     setPaymentMessage("");
     setErrorMessage("");
