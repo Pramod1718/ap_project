@@ -137,7 +137,7 @@ export default function CustomerCartPage() {
   );
 
   useEffect(() => {
-    const billId = checkoutBill?.bill_id;
+    const billId = checkoutBill?.bill_id ?? "";
     if (!billId || selectedPaymentMethod !== "online") return;
 
     let active = true;
