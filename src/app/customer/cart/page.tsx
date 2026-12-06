@@ -52,6 +52,8 @@ type RazorpayOptions = {
   description: string;
   order_id: string;
   handler: (response: RazorpaySuccessResponse) => void | Promise<void>;
+  method?: "upi" | "card";
+  theme?: { color: string };
   modal?: {
     ondismiss?: () => void;
   };
@@ -125,6 +127,7 @@ export default function CustomerCartPage() {
   const [paymentBusy, setPaymentBusy] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState("");
   const [verificationPending, setVerificationPending] = useState(false);
+  const [selectedOnlineMethod, setSelectedOnlineMethod] = useState<"upi" | "card" | null>(null);
 
   useEffect(
     () => () => {
@@ -448,7 +451,7 @@ export default function CustomerCartPage() {
     }
   }
 
-  async function submitCheckout() {
+  async function submitCheckout(onlineMethod?: "upi" | "card") {
     if (
       checkoutBusy ||
       checkoutBill ||
@@ -506,7 +509,7 @@ export default function CustomerCartPage() {
         );
       }
 
-      setCheckoutBill({
+      const generatedBill: CheckoutBill = {
         cart_id: result.cart_id,
         bill_id: result.bill_id,
         bill_number: Number(result.bill_number),
@@ -514,7 +517,11 @@ export default function CustomerCartPage() {
         gst_total: Number(result.gst_total),
         total_amount: Number(result.total_amount),
         bill_status: result.bill_status,
-      });
+      };
+      setCheckoutBill(generatedBill);
+      setSelectedOnlineMethod(onlineMethod ?? null);
+      setPaymentMessage("");
+      setVerificationPending(false);
 
       try {
         window.sessionStorage.setItem(storageKey, window.crypto.randomUUID());
@@ -536,9 +543,11 @@ export default function CustomerCartPage() {
     }
   }
 
-  async function startOnlinePayment() {
-    if (!checkoutBill || paymentBusy) return;
+  async function startOnlinePayment(method: "upi" | "card", billOverride?: CheckoutBill) {
+    const bill = billOverride ?? checkoutBill;
+    if (!bill || paymentBusy || verificationPending) return;
 
+    setSelectedOnlineMethod(method);
     setPaymentBusy(true);
     setPaymentMessage("");
     setErrorMessage("");
@@ -553,7 +562,7 @@ export default function CustomerCartPage() {
       const orderResponse = await fetch("/api/payments/razorpay/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ billId: checkoutBill.bill_id }),
+        body: JSON.stringify({ billId: bill.bill_id, paymentMethod: method }),
       });
 
       const orderData = await orderResponse.json();
@@ -573,8 +582,10 @@ export default function CustomerCartPage() {
         amount: orderData.amount,
         currency: orderData.currency,
         name: "PocketMart",
-        description: `Bill #${checkoutBill.bill_number}`,
+        description: `Bill #${bill.bill_number}`,
         order_id: orderData.orderId,
+        method,
+        theme: { color: "#355E3B" },
         handler: async (response) => {
           try {
             const verifyResponse = await fetch(
@@ -583,7 +594,7 @@ export default function CustomerCartPage() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                  billId: checkoutBill.bill_id,
+                  billId: bill.bill_id,
                   razorpay_order_id: response.razorpay_order_id,
                   razorpay_payment_id: response.razorpay_payment_id,
                   razorpay_signature: response.razorpay_signature,
@@ -797,58 +808,88 @@ export default function CustomerCartPage() {
                 </div>
               </div>
             ) : checkoutStep === "payment-choice" ? (
-              <div className="mx-auto max-w-xl rounded-2xl bg-[#F7F5EE] p-6 sm:p-8">
-                <p className="text-sm font-semibold uppercase tracking-wider text-[#765F2D]">
-                  Payment method
-                </p>
-                <h2 className="mt-2 text-2xl font-bold text-[#173B2F] sm:text-3xl">
-                  How would you like to pay?
+              <div className="pm-checkout-enter mx-auto max-w-xl rounded-[28px] border border-[#B6A58A]/50 bg-[#F7F5EE] p-5 shadow-sm sm:p-8">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-semibold uppercase tracking-wider text-[#765F2D]">
+                    PocketMart checkout
+                  </p>
+                  <span className="rounded-full border border-[#B6A58A]/60 bg-white px-3 py-1.5 text-xs font-semibold text-[#355E3B]">
+                    Secure payment
+                  </span>
+                </div>
+                <h2 className="mt-3 text-2xl font-bold text-[#173B2F] sm:text-3xl">
+                  Choose how to pay
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-[#526157]">
-                  Your bill is created after you select a payment method.
-                  Choose Pay at counter to generate your digital bill now.
+                  Your bill is generated after staff verifies your collected products. You can pay online or at the store counter.
                 </p>
 
-                <div className="mt-6 rounded-xl border border-[#B6A58A]/50 bg-white p-4">
+                <div className="mt-6 rounded-2xl border border-[#B6A58A]/50 bg-white p-4 sm:p-5">
                   <div className="flex justify-between gap-3 text-sm text-[#526157]">
-                    <span>Requested products</span>
+                    <span>Verified products</span>
                     <strong className="text-[#173B2F]">{submittedItems.length}</strong>
                   </div>
-                  <div className="mt-2 flex justify-between gap-3">
+                  <div className="mt-3 flex items-end justify-between gap-3 border-t border-[#EEE8DC] pt-3">
                     <span className="font-semibold text-[#173B2F]">Estimated total</span>
-                    <strong data-numeric className="text-xl text-[#355E3B]">
+                    <strong data-numeric className="text-2xl font-bold text-[#355E3B]">
                       {formatPrice(requestedTotal)}
                     </strong>
                   </div>
                 </div>
 
-                <div className="mt-6 grid gap-3">
+                <div className="mt-6 space-y-3">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#765F2D]">
+                    Online payment
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void submitCheckout("upi")}
+                    disabled={checkoutBusy || submittedItems.length === 0 || hasUnavailableRequestedProducts}
+                    className="flex min-h-[76px] w-full items-center justify-between gap-4 rounded-2xl border border-[#B6A58A]/60 bg-white px-5 py-4 text-left transition hover:border-[#355E3B] hover:bg-[#FBFAF6] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <span>
+                      <span className="block font-semibold text-[#173B2F]">UPI payment</span>
+                      <span className="mt-1 block text-sm text-[#526157]">Pay with a supported UPI app or UPI ID.</span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-[#E5EFE3] px-3 py-2 text-xs font-bold text-[#355E3B]">UPI</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void submitCheckout("card")}
+                    disabled={checkoutBusy || submittedItems.length === 0 || hasUnavailableRequestedProducts}
+                    className="flex min-h-[76px] w-full items-center justify-between gap-4 rounded-2xl border border-[#B6A58A]/60 bg-white px-5 py-4 text-left transition hover:border-[#355E3B] hover:bg-[#FBFAF6] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <span>
+                      <span className="block font-semibold text-[#173B2F]">Debit or credit card</span>
+                      <span className="mt-1 block text-sm text-[#526157]">Card details are entered securely in Razorpay Checkout.</span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-[#E5EFE3] px-3 py-2 text-xs font-bold text-[#355E3B]">CARD</span>
+                  </button>
+                </div>
+
+                <div className="mt-6 border-t border-[#B6A58A]/50 pt-5">
+                  <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-[#765F2D]">
+                    Or pay in store
+                  </p>
                   <button
                     type="button"
                     onClick={() => void submitCheckout()}
                     disabled={checkoutBusy || submittedItems.length === 0 || hasUnavailableRequestedProducts}
-                    className="min-h-14 rounded-xl bg-[#355E3B] px-5 py-4 text-left text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
+                    className="min-h-14 w-full rounded-2xl bg-[#355E3B] px-5 py-4 text-left text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <span className="block font-semibold">
                       {checkoutBusy ? "Generating your bill..." : "Pay at counter"}
                     </span>
-                    <span className="mt-1 block text-sm text-white/80">
-                      Generate your digital bill and pay at the assigned store counter.
+                    <span className="mt-1 block text-sm text-white/85">
+                      Keep your bill and pay cash or UPI at your assigned counter.
                     </span>
                   </button>
-
-                  <div className="rounded-xl border border-[#B6A58A]/50 bg-white px-5 py-4 opacity-75">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="font-semibold text-[#173B2F]">Pay online</span>
-                      <span className="rounded-full bg-[#F5EBD2] px-3 py-1 text-xs font-semibold text-[#765F2D]">
-                        In development
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm text-[#665F52]">
-                      Online payment will be available in a future update.
-                    </p>
-                  </div>
                 </div>
+
+                <p className="mt-5 text-center text-xs leading-5 text-[#665F52]">
+                  Your payment is confirmed only after the server verifies it. PocketMart never collects or stores your card details.
+                </p>
 
                 <button
                   type="button"
@@ -917,19 +958,49 @@ export default function CustomerCartPage() {
                   )}
 
 
-                  <div className="mt-6 rounded-2xl border border-[#B6A58A]/60 bg-white p-5">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-[#765F2D]">Payment method selected</p>
-                    <h3 className="mt-2 text-xl font-bold text-[#173B2F]">Pay at your assigned counter</h3>
-                    <p className="mt-2 text-sm leading-6 text-[#526157]">
-                      Your bill is ready, but no payment has been taken online.
-                      Visit the counter shown in your customer dashboard. Store staff
-                      will confirm cash or UPI received and update your bill.
-                    </p>
-                    <div className="mt-4 flex items-center justify-between rounded-xl bg-[#F7F5EE] p-4">
-                      <span className="text-sm font-medium text-[#173B2F]">Payment status</span>
-                      <span className="rounded-full bg-[#F5EBD2] px-3 py-1 text-xs font-semibold text-[#765F2D]">Pending at counter</span>
+                  {selectedOnlineMethod ? (
+                    <div className="pm-checkout-enter mt-6 rounded-2xl border border-[#B6A58A]/60 bg-white p-5">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-[#765F2D]">Online payment selected</p>
+                      <h3 className="mt-2 text-xl font-bold text-[#173B2F]">
+                        {selectedOnlineMethod === "upi" ? "Pay using UPI" : "Pay using a card"}
+                      </h3>
+                      <p className="mt-2 text-sm leading-6 text-[#526157]">
+                        {selectedOnlineMethod === "upi"
+                          ? "Continue to Razorpay Checkout to choose a supported UPI app or enter your UPI ID."
+                          : "Continue to Razorpay Checkout to securely enter your debit or credit card details."}
+                      </p>
+                      <div className="mt-4 flex items-center justify-between rounded-xl bg-[#F7F5EE] p-4">
+                        <span className="text-sm font-medium text-[#173B2F]">Payment status</span>
+                        <span className="rounded-full bg-[#F5EBD2] px-3 py-1 text-xs font-semibold text-[#765F2D]">
+                          {verificationPending ? "Confirmation pending" : paymentBusy ? "Processing" : "Awaiting payment"}
+                        </span>
+                      </div>
+                      {!verificationPending && (
+                        <button
+                          type="button"
+                          onClick={() => void startOnlinePayment(selectedOnlineMethod)}
+                          disabled={paymentBusy}
+                          className="mt-4 min-h-12 w-full rounded-full bg-[#355E3B] px-5 py-3 font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {paymentBusy ? "Opening secure checkout..." : "Continue with " + (selectedOnlineMethod === "upi" ? "UPI" : "card")}
+                        </button>
+                      )}
                     </div>
-                  </div>
+                  ) : (
+                    <div className="mt-6 rounded-2xl border border-[#B6A58A]/60 bg-white p-5">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-[#765F2D]">Payment method selected</p>
+                      <h3 className="mt-2 text-xl font-bold text-[#173B2F]">Pay at your assigned counter</h3>
+                      <p className="mt-2 text-sm leading-6 text-[#526157]">
+                        Your bill is ready, but no payment has been taken online.
+                        Visit the counter shown in your customer dashboard. Store staff
+                        will confirm cash or UPI received and update your bill.
+                      </p>
+                      <div className="mt-4 flex items-center justify-between rounded-xl bg-[#F7F5EE] p-4">
+                        <span className="text-sm font-medium text-[#173B2F]">Payment status</span>
+                        <span className="rounded-full bg-[#F5EBD2] px-3 py-1 text-xs font-semibold text-[#765F2D]">Pending at counter</span>
+                      </div>
+                    </div>
+                  )}
 
                   {paymentMessage && (
                     <p
