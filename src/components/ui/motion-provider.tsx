@@ -7,18 +7,27 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 
 gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 export function MotionProvider() {
   const pathname = usePathname();
   const initialPathnameRef = useRef(pathname);
 
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
     const lenis = new Lenis({
       allowNestedScroll: true,
       anchors: true,
+      autoRaf: false,
+      lerp: 0.12,
       respectReducedMotion: true,
+      smoothWheel: true,
       stopInertiaOnNavigate: true,
+      syncTouch: false,
+      wheelMultiplier: 0.9,
     });
+
     const unsubscribe = lenis.on("scroll", ScrollTrigger.update);
     const updateLenis = (time: number) => lenis.raf(time * 1000);
 
@@ -36,34 +45,43 @@ export function MotionProvider() {
   useEffect(() => {
     if (pathname === initialPathnameRef.current) return;
 
+    const isHomePage = pathname === "/";
+    const isDashboard =
+      pathname === "/customer/dashboard" ||
+      pathname === "/staff/dashboard";
+
+    if (!isHomePage && !isDashboard) return;
+
     const media = gsap.matchMedia();
     let startFrame = 0;
     let refreshFrame = 0;
 
     media.add("(prefers-reduced-motion: no-preference)", () => {
-      if (pathname === "/") {
+      if (isHomePage) {
         startFrame = requestAnimationFrame(() => {
           document.documentElement.classList.add("gsap-motion-ready");
 
           gsap.fromTo(
             "[data-gsap-intro]",
-            { autoAlpha: 0, y: 20 },
+            { autoAlpha: 0, y: 14 },
             {
               autoAlpha: 1,
               clearProps: "transform,visibility,opacity",
-              duration: 0.72,
-              ease: "power3.out",
-              stagger: 0.1,
+              duration: 0.42,
+              ease: "power2.out",
+              stagger: 0.06,
             },
           );
+
           gsap.fromTo(
             "[data-gsap-image]",
             { clipPath: "inset(0 100% 0 0)" },
             {
+              autoAlpha: 1,
               clipPath: "inset(0 0% 0 0)",
               clearProps: "clipPath",
-              duration: 0.9,
-              delay: 0.2,
+              duration: 0.55,
+              delay: 0.08,
               ease: "power2.out",
             },
           );
@@ -73,49 +91,37 @@ export function MotionProvider() {
             .forEach((element) => {
               gsap.fromTo(
                 element,
-                { autoAlpha: 0, y: 22 },
+                { autoAlpha: 0, y: 14 },
                 {
                   autoAlpha: 1,
                   clearProps: "transform,visibility,opacity",
-                  duration: 0.62,
-                  ease: "power3.out",
+                  duration: 0.38,
+                  ease: "power2.out",
                   scrollTrigger: {
                     once: true,
-                    start: "top 88%",
+                    start: "top 94%",
                     trigger: element,
                   },
                 },
               );
             });
+
+          refreshFrame = requestAnimationFrame(() => ScrollTrigger.refresh());
         });
-      } else if (
-        pathname === "/customer/dashboard" ||
-        pathname === "/staff/dashboard"
-      ) {
-        gsap.utils
-          .toArray<HTMLElement>("[data-gsap-dashboard]")
-          .forEach((element, index) => {
-            gsap.fromTo(
-              element,
-              { autoAlpha: 0, y: 16 },
-              {
-                autoAlpha: 1,
-                clearProps: "transform,visibility,opacity",
-                duration: 0.48,
-                delay: index * 0.045,
-                ease: "power2.out",
-                scrollTrigger: {
-                  once: true,
-                  start: "top 92%",
-                  trigger: element,
-                },
-              },
-            );
-          });
+      } else {
+        gsap.fromTo(
+          "[data-gsap-dashboard]",
+          { autoAlpha: 0, y: 10 },
+          {
+            autoAlpha: 1,
+            clearProps: "transform,visibility,opacity",
+            duration: 0.32,
+            ease: "power2.out",
+            stagger: 0.035,
+          },
+        );
       }
     });
-
-    refreshFrame = requestAnimationFrame(() => ScrollTrigger.refresh());
 
     return () => {
       cancelAnimationFrame(refreshFrame);
