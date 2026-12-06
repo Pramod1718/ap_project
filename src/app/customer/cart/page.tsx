@@ -136,6 +136,49 @@ export default function CustomerCartPage() {
     []
   );
 
+  useEffect(() => {
+    const billId = checkoutBill?.bill_id;
+    if (!billId || selectedPaymentMethod !== "online") return;
+
+    let active = true;
+
+    async function refreshOnlinePaymentStatus() {
+      try {
+        const response = await fetch(
+          `/api/payments/razorpay/status?billId=${encodeURIComponent(billId)}`,
+          { cache: "no-store" }
+        );
+        if (!response.ok) return;
+
+        const result = await response.json();
+        if (!active) return;
+
+        if (result.status === "paid") {
+          setPaymentBusy(false);
+          setVerificationPending(false);
+          setPaymentMessage("Payment confirmed. Your bill is marked as paid.");
+          router.replace("/customer/dashboard");
+        } else if (result.paymentStatus === "failed") {
+          setPaymentBusy(false);
+          setVerificationPending(false);
+          setPaymentMessage("The payment was not completed. You can retry online payment.");
+        }
+      } catch (error) {
+        console.warn("Payment status refresh failed:", error);
+      }
+    }
+
+    void refreshOnlinePaymentStatus();
+    const interval = window.setInterval(() => {
+      void refreshOnlinePaymentStatus();
+    }, 5000);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [checkoutBill?.bill_id, selectedPaymentMethod, router]);
+
   function offerUndo(item: CartItem) {
     if (undoTimeoutRef.current) clearTimeout(undoTimeoutRef.current);
     setUndoItem(item);
