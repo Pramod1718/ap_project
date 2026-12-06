@@ -90,7 +90,7 @@ export default function StaffPaymentsPage() {
       <div className="mx-auto max-w-5xl">
         <header data-gsap-dashboard className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#A68A45]">Staff operations</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#765F2D]">Staff operations</p>
             <h1 className="mt-2 text-3xl font-bold">Counter payments</h1>
             <p className="mt-2 max-w-xl text-sm leading-6 text-[#66736A]">Bills appear here only after the customer confirms shopping is complete and every requested product has been scanned and verified.</p>
           </div>
@@ -117,7 +117,7 @@ export default function StaffPaymentsPage() {
               <article data-gsap-dashboard key={bill.bill_id} className="rounded-2xl border border-[#D9D1C1] bg-white p-5 shadow-sm sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-[#A68A45]">Bill #{bill.bill_number}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#765F2D]">Bill #{bill.bill_number}</p>
                     <h2 className="mt-1 text-2xl font-bold">{money(bill.total_amount, bill.currency)}</h2>
                     <p className="mt-1 text-sm text-[#66736A]">{bill.item_count} verified product request(s) · {bill.collection_counter || "Counter to be confirmed"}</p>
                   </div>
