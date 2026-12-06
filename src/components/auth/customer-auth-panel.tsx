@@ -11,6 +11,36 @@ import AuthPageShell, {
 
 type AuthMode = "login" | "signup";
 
+async function isPasswordFoundInBreaches(password: string): Promise<boolean> {
+  const digest = await crypto.subtle.digest(
+    "SHA-1",
+    new TextEncoder().encode(password),
+  );
+  const hash = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("").toUpperCase();
+
+  const prefix = hash.slice(0, 5);
+  const suffix = hash.slice(5);
+  const response = await fetch(
+    `https://api.pwnedpasswords.com/range/${prefix}`,
+    { method: "GET", cache: "no-store" },
+  );
+
+  if (!response.ok) {
+    throw new Error("Password security lookup unavailable");
+  }
+
+  const matches = await response.text();
+  return matches.split(/\\r?\\n/).some((line) => {
+    const [candidateSuffix, count] = line.trim().split(":");
+    return (
+      candidateSuffix?.toUpperCase() === suffix &&
+      Number.parseInt(count ?? "0", 10) > 0
+    );
+  });
+}
+
 function EyeIcon({ hidden }: { hidden: boolean }) {
   return (
     <svg
@@ -209,8 +239,8 @@ export default function CustomerAuthPanel() {
       return;
     }
 
-    if (password.length < 8) {
-      setSignupError("Password must contain at least 8 characters.");
+    if (password.length < 12) {
+      setSignupError("Password must contain at least 12 characters.");
       return;
     }
 
@@ -244,6 +274,23 @@ export default function CustomerAuthPanel() {
     setIsCreatingAccount(true);
 
     try {
+      let passwordIsCompromised: boolean;
+      try {
+        passwordIsCompromised = await isPasswordFoundInBreaches(password);
+      } catch {
+        setSignupError(
+          "We couldn't complete the password security check. Please check your connection and try again.",
+        );
+        return;
+      }
+
+      if (passwordIsCompromised) {
+        setSignupError(
+          "This password has appeared in known data breaches. Please choose a different password.",
+        );
+        return;
+      }
+
       const supabase = createClient();
 
       const cleanEmail = email.trim().toLowerCase();
@@ -570,8 +617,8 @@ export default function CustomerAuthPanel() {
                     </button>
                   </div>
                   <p className={"pm-auth-passwordHint"}>
-                    At least 8 characters, including uppercase, lowercase, and
-                    a number.
+                    At least 12 characters, including uppercase, lowercase, and
+                    a number. We also check it against known exposed passwords.
                   </p>
                 </div>
 
@@ -655,7 +702,7 @@ export default function CustomerAuthPanel() {
                   disabled={isCreatingAccount}
                   className={"pm-auth-primaryButton"}
                 >
-                  {isCreatingAccount ? "Creating account..." : "Create account"}
+                  {isCreatingAccount ? "Checking password..." : "Create account"}
                 </button>
               </form>
 
