@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, getCurrentUser } from "@/lib/supabase/client";
 
 type CartRow = { id: string; quantity: number; status: string; products: { name: string; price: number; image_url: string | null } | { name: string; price: number; image_url: string | null }[] | null };
 const links = [
@@ -36,7 +36,7 @@ export default function CustomerWorkspaceNav() {
 
   useEffect(() => {
     let active = true;
-    void createClient().auth.getUser().then(({ data }) => {
+    void getCurrentUser().then(({ data }) => {
       const metadata = data.user?.user_metadata;
       const name = metadata?.full_name || metadata?.name || metadata?.display_name;
       if (active && typeof name === "string" && name.trim()) setDisplayName(name.trim());
@@ -51,7 +51,7 @@ export default function CustomerWorkspaceNav() {
       setCartLoading(true); setCartError("");
       try {
         const supabase = createClient();
-        const { data: auth, error: authError } = await supabase.auth.getUser();
+        const { data: auth, error: authError } = await getCurrentUser();
         if (authError || !auth.user) throw new Error("Please sign in to view your cart.");
         const { data: session, error: sessionError } = await supabase.from("shopping_sessions").select("id").eq("customer_id", auth.user.id).eq("status", "active").order("started_at", { ascending: false }).limit(1).maybeSingle();
         if (sessionError) throw sessionError;
