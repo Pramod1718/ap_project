@@ -128,6 +128,7 @@ export default function CustomerCartPage() {
   const [paymentMessage, setPaymentMessage] = useState("");
   const [verificationPending, setVerificationPending] = useState(false);
   const [selectedOnlineMethod, setSelectedOnlineMethod] = useState<"upi" | "card" | null>(null);
+  const [onlineOrderCreated, setOnlineOrderCreated] = useState(false);
 
   useEffect(
     () => () => {
@@ -548,6 +549,7 @@ export default function CustomerCartPage() {
     if (!bill || paymentBusy || verificationPending) return;
 
     setSelectedOnlineMethod(method);
+    setOnlineOrderCreated(false);
     setPaymentBusy(true);
     setPaymentMessage("");
     setErrorMessage("");
@@ -571,6 +573,7 @@ export default function CustomerCartPage() {
         throw new Error(orderData.error || "Could not start online payment.");
       }
 
+      setOnlineOrderCreated(true);
       const RazorpayCheckout = window.Razorpay;
 
       if (!RazorpayCheckout) {
@@ -983,6 +986,18 @@ export default function CustomerCartPage() {
                           className="mt-4 min-h-12 w-full rounded-full bg-[#355E3B] px-5 py-3 font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {paymentBusy ? "Opening secure checkout..." : "Continue with " + (selectedOnlineMethod === "upi" ? "UPI" : "card")}
+                        </button>
+                      )}
+                      {!onlineOrderCreated && !paymentBusy && !verificationPending && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedOnlineMethod(null);
+                            setPaymentMessage("");
+                          }}
+                          className="mt-3 min-h-11 w-full rounded-full border border-[#B6A58A] bg-white px-5 py-3 font-semibold text-[#173B2F] transition hover:bg-[#F7F5EE]"
+                        >
+                          Choose Pay at Counter instead
                         </button>
                       )}
                     </div>
