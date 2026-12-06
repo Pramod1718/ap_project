@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { gsap } from "gsap";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, getCurrentUser } from "@/lib/supabase/client";
 
 export type SidebarRole = "admin" | "staff" | "customer";
 type SidebarIcon = "overview" | "products" | "inventory" | "orders" | "customers" | "staff" | "analytics" | "settings" | "dashboard" | "scan" | "cart" | "scanner" | "logout";
@@ -71,7 +71,7 @@ export default function PocketMartSidebar({ role, showLogout = true }: { role: S
 
   useEffect(() => {
     let active = true;
-    void createClient().auth.getUser().then(({ data }) => {
+    void getCurrentUser().then(({ data }) => {
       if (!active) return;
       const metadata = data.user?.user_metadata;
       const name = metadata?.full_name || metadata?.name || metadata?.display_name;
@@ -86,7 +86,7 @@ export default function PocketMartSidebar({ role, showLogout = true }: { role: S
     const supabase = createClient();
     const loadSession = async () => {
       try {
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        const { data: { user }, error: authError } = await getCurrentUser();
         if (authError || !user) { if (active) setCustomerSessionState("inactive"); return; }
         const { data, error } = await supabase.from("shopping_sessions").select("id").eq("customer_id", user.id).eq("status", "active").order("started_at", { ascending: false }).limit(1).maybeSingle();
         if (active) setCustomerSessionState(error ? "unavailable" : data ? "active" : "inactive");
