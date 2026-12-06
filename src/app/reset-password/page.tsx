@@ -24,10 +24,26 @@ export default function ResetPasswordPage() {
 
   useEffect(() => {
     let active = true;
+    let unsubscribe: (() => void) | undefined;
 
     async function verifyRecoverySession() {
       try {
         const supabase = createClient();
+        const { data: authListener } = supabase.auth.onAuthStateChange(
+          (event, session) => {
+            if (
+              active &&
+              session &&
+              (event === "PASSWORD_RECOVERY" ||
+                event === "INITIAL_SESSION" ||
+                event === "SIGNED_IN")
+            ) {
+              setSessionReady(true);
+              setCheckingSession(false);
+            }
+          },
+        );
+        unsubscribe = () => authListener.subscription.unsubscribe();
         const url = new URL(window.location.href);
 
         const urlError = url.searchParams.get("error");
@@ -72,6 +88,21 @@ export default function ResetPasswordPage() {
           await supabase.auth.getSession();
 
         if (sessionError || !data.session) {
+          const recoveryHashPresent =
+            window.location.hash.includes("access_token=") &&
+            window.location.hash.includes("type=recovery");
+
+          if (recoveryHashPresent) {
+            await new Promise((resolve) => window.setTimeout(resolve, 1200));
+            const { data: retryData, error: retryError } =
+              await supabase.auth.getSession();
+
+            if (!retryError && retryData.session) {
+              if (active) setSessionReady(true);
+              return;
+            }
+          }
+
           if (active) {
             setError(
               "Your reset session is missing or expired. Please request a new reset email."
