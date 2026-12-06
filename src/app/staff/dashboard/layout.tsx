@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireStaffRouteAuthorization } from "@/lib/supabase/staff-auth";
 
-export const instant = false;
 export const metadata: Metadata = {
   title: "Staff dashboard",
   description: "Manage PocketMart customer collection requests.",
