@@ -56,12 +56,12 @@ export default function StaffDutyManagement() {
           : "Could not load staff schedules. Please refresh and try again."
       );
     } finally {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the async fetch completes after the effect and updates its loading indicator.
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- start the async refresh when this view mounts.
     void load();
   }, [load]);
 
