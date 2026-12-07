@@ -67,7 +67,7 @@ begin
 
   return v_count <= v_max_requests;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.assign_collection_counter(p_task_id uuid, p_counter text)
@@ -160,7 +160,7 @@ begin
 
   return p_task_id;
 end;
-$function$
+$function$;
 
 
 revoke all on function public.assign_collection_counter(uuid,text) from public, anon;
@@ -282,7 +282,7 @@ begin
 
   return v_result;
 end;
-$function$
+$function$;
 
 
 revoke all on function public.get_staff_counter_dashboard() from public, anon;
@@ -366,7 +366,7 @@ begin
 
   return checkout_response;
 end;
-$function$
+$function$;
 
 
 revoke all on function public.submit_cart_for_checkout_idempotent(uuid) from public, anon;
