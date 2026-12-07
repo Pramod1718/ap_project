@@ -53,11 +53,11 @@ export default function StaffPaymentsPage() {
       setError("");
       setBills((data || []) as PaymentBill[]);
     }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the queue request has completed.
     setLoading(false);
   }, [router]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- start the async queue refresh when this view mounts.
     void loadQueue();
     const interval = window.setInterval(() => void loadQueue(), 10000);
     return () => window.clearInterval(interval);
