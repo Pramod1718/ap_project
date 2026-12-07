@@ -84,7 +84,7 @@ export default function CounterDashboardPage() {
 
     const { data: dashboardData, error: dashboardError } = await supabase.rpc("get_staff_counter_dashboard");
     if (dashboardError) {
-      setError(dashboardError.message);
+      setError("Could not load the counter dashboard. Please refresh and try again.");
       setTasks([]);
       setPaymentQueue([]);
     } else {
