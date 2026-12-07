@@ -19,6 +19,7 @@ export default function VerifyEmailPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the signup email is read from the browser URL after hydration.
     setEmail((params.get("email") ?? "").trim().toLowerCase());
   }, []);
 
@@ -196,7 +197,7 @@ export default function VerifyEmailPage() {
             )}
 
             <div className="mt-6 flex flex-wrap items-center justify-center gap-1 text-sm text-[#687368]">
-              <span>Didn't receive a code?</span>
+              <span>Didn&apos;t receive a code?</span>
               <button
                 type="button"
                 onClick={handleResend}

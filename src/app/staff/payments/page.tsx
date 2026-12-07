@@ -53,6 +53,7 @@ export default function StaffPaymentsPage() {
       setError("");
       setBills((data || []) as PaymentBill[]);
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the queue request has completed.
     setLoading(false);
   }, [router]);
 
@@ -144,7 +145,7 @@ export default function StaffPaymentsPage() {
                     {savingId === bill.bill_id ? "Recording payment…" : "Confirm payment received"}
                   </button>
                 </div>
-                <p className="mt-3 text-xs leading-5 text-[#7A817B]">Only select UPI after checking the customer's successful UPI payment in your store's payment app. PocketMart records the in-store confirmation; it does not independently verify an external UPI transfer.</p>
+                <p className="mt-3 text-xs leading-5 text-[#7A817B]">Only select UPI after checking the customer&apos;s successful UPI payment in your store&apos;s payment app. PocketMart records the in-store confirmation; it does not independently verify an external UPI transfer.</p>
               </article>
             ))}
           </div>

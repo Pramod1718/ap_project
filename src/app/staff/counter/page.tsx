@@ -7,9 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 type TaskStatus = "pending" | "accepted" | "verified" | "delivered" | "cancelled";
 type CounterTask = {
   id: string;
-  customer_id: string;
   customer_name: string;
-  assigned_staff_id: string | null;
   status: TaskStatus;
   collection_counter: string | null;
   requested_at: string;
@@ -35,7 +33,6 @@ type BillItem = {
 type PaymentQueueBill = {
   bill_id: string;
   bill_number: number;
-  customer_id: string;
   cart_id: string;
   total_amount: number | string;
   currency: string;
@@ -97,6 +94,7 @@ export default function CounterDashboardPage() {
       setPaymentQueue(payload.payment_queue || []);
     }
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- this updates loading after the asynchronous dashboard request.
     setLoading(false);
   }, [router]);
 

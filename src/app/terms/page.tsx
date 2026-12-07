@@ -4,13 +4,13 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Terms and Conditions",
   description:
-    "Read the terms for using PocketMart's in-store scanning, shopping and collection service.",
+    "Read the terms for using PocketMart&apos;s in-store scanning, shopping and collection service.",
   alternates: { canonical: "/terms" },
   openGraph: {
     type: "website",
     siteName: "PocketMart",
     title: "Terms and Conditions",
-    description: "Terms for using PocketMart's in-store shopping service.",
+    description: "Terms for using PocketMart&apos;s in-store shopping service.",
     url: "/terms",
     images: [{ url: "/opengraph-image", alt: "PocketMart" }],
   },
@@ -64,13 +64,13 @@ export default function TermsPage() {
           payment provider shown at checkout. Do not share passwords, one-time
           codes or payment credentials with store staff or through support
           messages. Questions about a charge, cancellation or refund should be
-          raised through the store's verified contact channel.
+          raised through the store&apos;s verified contact channel.
         </p>
 
         <h2>5. Acceptable use</h2>
         <p>
           Use PocketMart only for genuine shopping activity. Do not attempt to
-          access another person's account, interfere with barcode or order
+          access another person&apos;s account, interfere with barcode or order
           records, submit misleading information or disrupt the service.
         </p>
 
@@ -78,13 +78,13 @@ export default function TermsPage() {
         <p>
           PocketMart may be updated or temporarily unavailable for maintenance,
           connectivity problems or other operational reasons. The service is
-          provided to support the store's process and does not replace
+          provided to support the store&apos;s process and does not replace
           confirmation from store staff where a product or order needs review.
         </p>
 
         <h2>7. Changes and contact</h2>
         <p>
-          These terms may be updated as PocketMart's features and store
+          These terms may be updated as PocketMart&apos;s features and store
           procedures change. For questions about an order or these terms, use
           the <Link href="/contact">contact page</Link>. For information about
           personal data, read the <Link href="/privacy">Privacy Policy</Link>.
