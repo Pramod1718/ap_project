@@ -116,6 +116,7 @@ export default function CustomerCartPage() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartLoading, setCartLoading] = useState(false);
   const [cartBusy, setCartBusy] = useState(false);
+  const [requestingItemId, setRequestingItemId] = useState<string | null>(null);
   const [undoItem, setUndoItem] = useState<CartItem | null>(null);
   const undoTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -335,6 +336,38 @@ export default function CustomerCartPage() {
       active = false;
     };
   }, [sessionId, loadCart]);
+
+  // Submit one active cart item to the collection queue for store staff.
+  async function requestCollection(item: CartItem) {
+    if (!sessionId || cartBusy || requestingItemId || item.status !== "active") return;
+
+    setRequestingItemId(item.id);
+    setErrorMessage("");
+
+    try {
+      const supabase = createClient();
+      const { data: taskId, error } = await supabase.rpc(
+        "request_shopping_cart_item",
+        { p_shopping_cart_item_id: item.id }
+      );
+
+      if (error) throw error;
+      if (typeof taskId !== "string" || taskId.length === 0) {
+        throw new Error("The collection request was not confirmed. Please refresh your cart and try again.");
+      }
+
+      await loadCart();
+    } catch (error) {
+      console.error("Collection request error:", error);
+      const detail =
+        error && typeof error === "object" && "message" in error
+          ? String(error.message)
+          : "Please try again or contact store staff.";
+      setErrorMessage(`Could not send ${item.products?.name ?? "this product"} to staff: ${detail}`);
+    } finally {
+      setRequestingItemId(null);
+    }
+  }
 
   // Update quantity through the database stock-validation RPC.
   async function changeQuantity(item: CartItem, change: number) {
@@ -1278,6 +1311,14 @@ export default function CustomerCartPage() {
                               className="text-sm font-semibold text-red-600 hover:text-red-800 disabled:opacity-50"
                             >
                               Remove
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void requestCollection(item)}
+                              disabled={cartBusy || requestingItemId !== null || !product || item.quantity > item.stock_quantity}
+                              className="min-h-11 rounded-full bg-[#355E3B] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {requestingItemId === item.id ? "Sending request..." : "Request Collection"}
                             </button>
                           </>
                         )}
