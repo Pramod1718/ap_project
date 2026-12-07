@@ -47,7 +47,7 @@ export default function StaffPaymentsPage() {
     }
     const { data, error: queueError } = await supabase.rpc("get_staff_counter_payment_queue");
     if (queueError) {
-      setError(queueError.message);
+      setError("Could not load the payment queue. Please refresh and try again.");
       setBills([]);
     } else {
       setError("");
@@ -75,7 +75,7 @@ export default function StaffPaymentsPage() {
       p_counter_reference: null,
     });
     if (paymentError || !data?.success) {
-      setError(paymentError?.message || "Payment could not be recorded.");
+      setError("Payment could not be recorded. Please retry or contact an administrator.");
     } else {
       setMessage(`Payment recorded for bill #${bill.bill_number}. The customer can now collect the verified products.`);
       await loadQueue();
