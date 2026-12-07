@@ -47,7 +47,7 @@ export default function StaffPaymentsPage() {
     }
     const { data, error: queueError } = await supabase.rpc("get_staff_counter_payment_queue");
     if (queueError) {
-      setError(queueError.message);
+      setError("Could not load the payment queue. Please refresh and try again.");
       setBills([]);
     } else {
       setError("");
@@ -57,6 +57,7 @@ export default function StaffPaymentsPage() {
   }, [router]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- start the async queue refresh when this view mounts.
     void loadQueue();
     const interval = window.setInterval(() => void loadQueue(), 10000);
     return () => window.clearInterval(interval);
@@ -74,7 +75,7 @@ export default function StaffPaymentsPage() {
       p_counter_reference: null,
     });
     if (paymentError || !data?.success) {
-      setError(paymentError?.message || "Payment could not be recorded.");
+      setError("Payment could not be recorded. Please retry or contact an administrator.");
     } else {
       setMessage(`Payment recorded for bill #${bill.bill_number}. The customer can now collect the verified products.`);
       await loadQueue();
@@ -144,7 +145,7 @@ export default function StaffPaymentsPage() {
                     {savingId === bill.bill_id ? "Recording payment…" : "Confirm payment received"}
                   </button>
                 </div>
-                <p className="mt-3 text-xs leading-5 text-[#7A817B]">Only select UPI after checking the customer's successful UPI payment in your store's payment app. PocketMart records the in-store confirmation; it does not independently verify an external UPI transfer.</p>
+                <p className="mt-3 text-xs leading-5 text-[#7A817B]">Only select UPI after checking the customer&apos;s successful UPI payment in your store&apos;s payment app. PocketMart records the in-store confirmation; it does not independently verify an external UPI transfer.</p>
               </article>
             ))}
           </div>

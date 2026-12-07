@@ -7,9 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 type TaskStatus = "pending" | "accepted" | "verified" | "delivered" | "cancelled";
 type CounterTask = {
   id: string;
-  customer_id: string;
   customer_name: string;
-  assigned_staff_id: string | null;
   status: TaskStatus;
   collection_counter: string | null;
   requested_at: string;
@@ -35,7 +33,6 @@ type BillItem = {
 type PaymentQueueBill = {
   bill_id: string;
   bill_number: number;
-  customer_id: string;
   cart_id: string;
   total_amount: number | string;
   currency: string;
@@ -87,7 +84,7 @@ export default function CounterDashboardPage() {
 
     const { data: dashboardData, error: dashboardError } = await supabase.rpc("get_staff_counter_dashboard");
     if (dashboardError) {
-      setError(dashboardError.message);
+      setError("Could not load the counter dashboard. Please refresh and try again.");
       setTasks([]);
       setPaymentQueue([]);
     } else {
@@ -101,6 +98,7 @@ export default function CounterDashboardPage() {
   }, [router]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- start the async refresh when this view mounts.
     void loadDashboard();
     const interval = window.setInterval(() => void loadDashboard(), 10000);
     return () => window.clearInterval(interval);

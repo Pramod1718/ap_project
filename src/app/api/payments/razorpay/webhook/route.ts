@@ -7,8 +7,13 @@ export async function POST(request: Request) {
   try {
     const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
     const signature = request.headers.get("x-razorpay-signature");
+    const contentLength = Number(request.headers.get("content-length") || "0");
 
-    if (!webhookSecret || !signature) {
+    if (Number.isFinite(contentLength) && contentLength > 256 * 1024) {
+      return NextResponse.json({ error: "Webhook payload is too large." }, { status: 413 });
+    }
+
+    if (!webhookSecret || !signature || !/^[a-f0-9]{64}$/i.test(signature)) {
       return NextResponse.json(
         { error: "Webhook authentication failed." },
         { status: 401 }
@@ -16,6 +21,9 @@ export async function POST(request: Request) {
     }
 
     const rawBody = await request.text();
+    if (Buffer.byteLength(rawBody, "utf8") > 256 * 1024) {
+      return NextResponse.json({ error: "Webhook payload is too large." }, { status: 413 });
+    }
 
     const expectedSignature = crypto
       .createHmac("sha256", webhookSecret)

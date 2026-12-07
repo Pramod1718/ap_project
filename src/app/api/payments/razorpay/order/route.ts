@@ -5,7 +5,26 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 type PaymentMethod = "upi" | "card";
 
+function isSameOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  try {
+    return new URL(origin).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: Request) {
+  if (!isSameOrigin(request)) {
+    return NextResponse.json({ error: "Request could not be verified." }, { status: 403 });
+  }
+
+  const contentLength = Number(request.headers.get("content-length") || "0");
+  if (Number.isFinite(contentLength) && contentLength > 16 * 1024) {
+    return NextResponse.json({ error: "Request is too large." }, { status: 413 });
+  }
+
   try {
     const supabase = await createServerClient();
     const { data: authData, error: authError } = await supabase.auth.getUser();

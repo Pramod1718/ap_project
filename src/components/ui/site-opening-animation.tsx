@@ -17,6 +17,7 @@ export default function SiteOpeningAnimation() {
       // If storage is unavailable, show the intro for this page load anyway.
     }
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the animation is shown only after checking session storage and reduced-motion preferences.
     setVisible(true);
     const timer = window.setTimeout(() => setVisible(false), 2100);
     return () => window.clearTimeout(timer);

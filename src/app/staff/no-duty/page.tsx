@@ -49,6 +49,7 @@ export default function NoDutyPage() {
   }, [router]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- start the async duty check when this view mounts.
     void checkDuty();
     const interval = window.setInterval(() => void checkDuty(), 8000);
     const onFocus = () => void checkDuty();

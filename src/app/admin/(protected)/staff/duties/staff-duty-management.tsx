@@ -61,6 +61,7 @@ export default function StaffDutyManagement() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- start the async refresh when this view mounts.
     void load();
   }, [load]);
 
