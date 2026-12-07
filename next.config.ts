@@ -29,6 +29,7 @@ const nextConfig: NextConfig = {
           "connect-src 'self' https: wss:",
           "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com",
           "worker-src 'self' blob:",
+          "report-uri /api/security/csp-report",
         ].join("; "),
       },
     ];
