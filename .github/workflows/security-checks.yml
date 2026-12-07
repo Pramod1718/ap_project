@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   checks:
@@ -27,11 +27,6 @@ jobs:
           node-version: 22
           cache: npm
 
-      # Re-resolve the lockfile after the root-level security overrides.
-      # This keeps npm ci reproducible and avoids hand-editing integrity hashes.
-      - name: Regenerate dependency lockfile
-        run: npm install --package-lock-only --ignore-scripts
-
       - name: Install dependencies
         run: npm ci
 
@@ -43,17 +38,6 @@ jobs:
       - name: Audit dependencies
         run: npm audit --audit-level=moderate
 
-      - name: Commit regenerated lockfile
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          if ! git diff --quiet -- package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "chore(deps): update patched dependency lockfile"
-            git push origin "HEAD:${GITHUB_HEAD_REF}"
-          fi
-
       - name: Run ESLint
         run: npm run lint
 
@@ -62,12 +46,3 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-public-key
-
-      - name: Upload regenerated lockfile for review
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pocketmart-security-lockfile
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 3
