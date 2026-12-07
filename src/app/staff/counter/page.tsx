@@ -7,9 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 type TaskStatus = "pending" | "accepted" | "verified" | "delivered" | "cancelled";
 type CounterTask = {
   id: string;
-  customer_id: string;
   customer_name: string;
-  assigned_staff_id: string | null;
   status: TaskStatus;
   collection_counter: string | null;
   requested_at: string;
