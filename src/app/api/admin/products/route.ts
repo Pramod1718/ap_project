@@ -28,19 +28,50 @@ function optionalNumber(value: unknown): number | null {
 
 async function authorizeAdmin() {
   const supabase = await createClient();
-  return requireAdminAuthorization(supabase);
+  return { supabase, authorization: await requireAdminAuthorization(supabase) };
+}
+
+function isSameOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  try {
+    return new URL(origin).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+}
+
+async function enforceAdminMutation(request: Request) {
+  if (!isSameOrigin(request)) {
+    return { response: NextResponse.json({ error: "Request could not be verified." }, { status: 403 }) };
+  }
+
+  const { supabase, authorization } = await authorizeAdmin();
+  if (!authorization.authorized) {
+    return { response: NextResponse.json({ error: "Admin authorization required." }, { status: authorization.status }) };
+  }
+
+  const { data: allowed, error } = await supabase.rpc("consume_api_rate_limit", {
+    p_action: "admin:products",
+  });
+  if (error) {
+    console.error("Product API rate-limit check failed:", error.message);
+    return { response: NextResponse.json({ error: "Product service is temporarily unavailable." }, { status: 503 }) };
+  }
+  if (allowed !== true) {
+    return { response: NextResponse.json(
+      { error: "Too many product requests. Please wait before trying again." },
+      { status: 429, headers: { "Retry-After": "60" } }
+    ) };
+  }
+
+  return { supabase, authorization };
 }
 
 export async function POST(request: Request) {
   try {
-    const authorization = await authorizeAdmin();
-
-    if (!authorization.authorized) {
-      return NextResponse.json(
-        { error: "Admin authorization required." },
-        { status: authorization.status }
-      );
-    }
+    const access = await enforceAdminMutation(request);
+    if ("response" in access) return access.response;
 
     const body: unknown = await request.json();
 
@@ -155,14 +186,8 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const authorization = await authorizeAdmin();
-
-    if (!authorization.authorized) {
-      return NextResponse.json(
-        { error: "Admin authorization required." },
-        { status: authorization.status }
-      );
-    }
+    const access = await enforceAdminMutation(request);
+    if ("response" in access) return access.response;
 
     const body: unknown = await request.json();
 
