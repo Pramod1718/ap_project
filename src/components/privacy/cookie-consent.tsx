@@ -42,11 +42,13 @@ export default function CookieConsent() {
           typeof parsed.analytics === "boolean"
         ) {
           const restored = { analytics: parsed.analytics };
+          // eslint-disable-next-line react-hooks/set-state-in-effect -- restore persisted preferences after hydration to avoid server/client markup mismatch.
           setConsent(restored);
           setAnalyticsEnabled(restored.analytics);
           return;
         }
       }
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- show consent only after the browser storage check completes.
       setConsent(null);
     } catch (error) {
       console.error("Could not read PocketMart cookie preferences:", error);
