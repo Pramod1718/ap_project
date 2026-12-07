@@ -153,7 +153,7 @@ export async function POST(request: Request) {
         {
           error: duplicateBarcode
             ? "This barcode already exists."
-            : error.message,
+            : "The product could not be saved. Please check the supplied details.",
         },
         { status: 400 }
       );
@@ -176,8 +176,8 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error: missingCredentials
-          ? "Product service is not configured. Check the Supabase server credentials in the Netlify environment settings."
-          : "The product could not be saved because the server encountered an error. Check the Netlify function logs for the detailed cause.",
+          ? "Product service is not configured. Check the server-side Supabase credentials in your hosting environment settings."
+          : "The product could not be saved because the server encountered an error. Check the private server logs for the detailed cause.",
       },
       { status: missingCredentials ? 503 : 500 }
     );
@@ -278,7 +278,7 @@ export async function PATCH(request: Request) {
         {
           error: duplicateBarcode
             ? "This barcode already exists."
-            : error.message,
+            : "The product could not be saved. Please check the supplied details.",
         },
         { status: 400 }
       );
@@ -301,8 +301,8 @@ export async function PATCH(request: Request) {
     return NextResponse.json(
       {
         error: missingCredentials
-          ? "Product service is not configured. Check the Supabase server credentials in the Netlify environment settings."
-          : "The product could not be updated because the server encountered an error. Check the Netlify function logs for the detailed cause.",
+          ? "Product service is not configured. Check the server-side Supabase credentials in your hosting environment settings."
+          : "The product could not be updated because the server encountered an error. Check the private server logs for the detailed cause.",
       },
       { status: missingCredentials ? 503 : 500 }
     );
