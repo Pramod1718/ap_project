@@ -42,6 +42,11 @@ function isSameOrigin(request: Request) {
 }
 
 async function enforceAdminMutation(request: Request) {
+  const contentLength = Number(request.headers.get("content-length") || "0");
+  if (Number.isFinite(contentLength) && contentLength > 32 * 1024) {
+    return { response: NextResponse.json({ error: "Request is too large." }, { status: 413 }) };
+  }
+
   if (!isSameOrigin(request)) {
     return { response: NextResponse.json({ error: "Request could not be verified." }, { status: 403 }) };
   }
