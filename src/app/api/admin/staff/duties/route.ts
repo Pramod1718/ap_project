@@ -4,6 +4,22 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdminAuthorization } from "@/lib/supabase/admin-auth";
 
 const json = (body: object, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+type StaffAssignmentMember = { staff_id: string };
+type StaffAssignmentRow = {
+  id: string;
+  duty: "collection" | "counter";
+  starts_at: string;
+  ends_at: string;
+  status: "scheduled" | "cancelled";
+  created_at?: string;
+  staff_assignment_members: StaffAssignmentMember[] | null;
+};
+type StaffProfileRow = { id: string; full_name: string | null };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 function sameOrigin(request: NextRequest) {
   const expectedOrigin = new URL(request.url).origin;
   const origin = request.headers.get("origin");
@@ -44,14 +60,29 @@ export async function GET(request: NextRequest) {
     ]);
     if (error) throw error;
     if (profileError) throw profileError;
-    const names = new Map((profiles ?? []).map((p: any) => [p.id, p.full_name || "Staff member"]));
-    const result = (assignments ?? []).map((a: any) => ({
-      id: a.id, duty: a.duty, starts_at: a.starts_at, ends_at: a.ends_at, status: a.status, created_at: a.created_at,
-      staff: (a.staff_assignment_members ?? []).map((m: any) => ({ id: m.staff_id, name: names.get(m.staff_id) ?? "Staff member" })),
+    const profileRows = (profiles ?? []) as unknown as StaffProfileRow[];
+    const assignmentRows = (assignments ?? []) as unknown as StaffAssignmentRow[];
+    const names = new Map<string, string>(
+      profileRows.map((profile) => [profile.id, profile.full_name || "Staff member"])
+    );
+    const result = assignmentRows.map((assignment) => ({
+      id: assignment.id,
+      duty: assignment.duty,
+      starts_at: assignment.starts_at,
+      ends_at: assignment.ends_at,
+      status: assignment.status,
+      created_at: assignment.created_at,
+      staff: (assignment.staff_assignment_members ?? []).map((member) => ({
+        id: member.staff_id,
+        name: names.get(member.staff_id) ?? "Staff member",
+      })),
     }));
     return json({
       assignments: result,
-      staff: (profiles ?? []).map((p: any) => ({ id: p.id, full_name: p.full_name || "Staff member" })),
+      staff: profileRows.map((profile) => ({
+        id: profile.id,
+        full_name: profile.full_name || "Staff member",
+      })),
     });
   } catch (error) {
     console.error("Duty schedule load failed:", error);
@@ -65,15 +96,16 @@ export async function POST(request: NextRequest) {
   const { data: allowed, error: limitError } = await access.supabase.rpc("consume_api_rate_limit", { p_action: "admin:staff-duties" });
   if (limitError) return json({ error: "Staff scheduling is temporarily unavailable." }, 503);
   if (allowed !== true) return json({ error: "Too many requests. Please wait before trying again." }, 429);
-  let body: any;
+  let body: unknown;
   try { body = await request.json(); } catch { return json({ error: "Invalid request body." }, 400); }
-  const duty = body?.duty;
-  const staffIds: string[] = Array.isArray(body?.staff_ids)
-    ? Array.from(new Set<string>(body.staff_ids.filter((v: unknown): v is string => typeof v === "string")))
+  if (!isRecord(body)) return json({ error: "Invalid staff schedule." }, 400);
+  const duty = body.duty;
+  const staffIds: string[] = Array.isArray(body.staff_ids)
+    ? Array.from(new Set(body.staff_ids.filter((value): value is string => typeof value === "string")))
     : [];
-  const startsAt = new Date(body?.starts_at);
-  const endsAt = new Date(body?.ends_at);
-  if (!["collection", "counter"].includes(duty)) return json({ error: "Choose collection or counter duty." }, 400);
+  const startsAt = new Date(typeof body.starts_at === "string" ? body.starts_at : "");
+  const endsAt = new Date(typeof body.ends_at === "string" ? body.ends_at : "");
+  if (duty !== "collection" && duty !== "counter") return json({ error: "Choose collection or counter duty." }, 400);
   if (!staffIds.length || staffIds.length > 100) return json({ error: "Select between 1 and 100 staff members." }, 400);
   if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt) return json({ error: "Choose a valid schedule time range." }, 400);
   if (startsAt.getTime() < Date.now() - 60_000) return json({ error: "A new schedule must start in the future." }, 400);
@@ -123,13 +155,13 @@ export async function PUT(request: NextRequest) {
   const { data: allowed, error: limitError } = await access.supabase.rpc("consume_api_rate_limit", { p_action: "admin:staff-duties" });
   if (limitError) return json({ error: "Staff scheduling is temporarily unavailable." }, 503);
   if (allowed !== true) return json({ error: "Too many requests. Please wait before trying again." }, 429);
-  let body: any;
+  let body: unknown;
   try { body = await request.json(); } catch { return json({ error: "Invalid request body." }, 400); }
-  if (typeof body?.assignment_id !== "string") return json({ error: "Assignment ID is required." }, 400);
-  const duty = body?.duty;
-  const startsAt = new Date(body?.starts_at);
-  const endsAt = new Date(body?.ends_at);
-  if (!["collection", "counter"].includes(duty)) return json({ error: "Choose collection or counter duty." }, 400);
+  if (!isRecord(body) || typeof body.assignment_id !== "string") return json({ error: "Assignment ID is required." }, 400);
+  const duty = body.duty;
+  const startsAt = new Date(typeof body.starts_at === "string" ? body.starts_at : "");
+  const endsAt = new Date(typeof body.ends_at === "string" ? body.ends_at : "");
+  if (duty !== "collection" && duty !== "counter") return json({ error: "Choose collection or counter duty." }, 400);
   if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt) return json({ error: "Choose a valid schedule time range." }, 400);
   if (startsAt.getTime() < Date.now() - 60_000) return json({ error: "An edited schedule must still start in the future." }, 400);
   const admin = createAdminClient();
@@ -142,9 +174,10 @@ export async function PUT(request: NextRequest) {
     if (current.status !== "scheduled" || new Date(current.starts_at).getTime() <= Date.now()) {
       return json({ error: "Only upcoming scheduled assignments can be edited." }, 409);
     }
-    const oldStaffIds = ((current as any).staff_assignment_members ?? []).map((m: any) => m.staff_id as string);
-    const requestedStaffIds: string[] = Array.isArray(body?.staff_ids)
-      ? Array.from(new Set<string>(body.staff_ids.filter((v: unknown): v is string => typeof v === "string")))
+    const currentRow = current as unknown as StaffAssignmentRow;
+    const oldStaffIds = (currentRow.staff_assignment_members ?? []).map((member) => member.staff_id);
+    const requestedStaffIds: string[] = Array.isArray(body.staff_ids)
+      ? Array.from(new Set(body.staff_ids.filter((value): value is string => typeof value === "string")))
       : oldStaffIds;
     if (!requestedStaffIds.length || requestedStaffIds.length > 100) return json({ error: "Keep at least one staff member assigned." }, 400);
     const { data: validStaff, error: validStaffError } = await admin.from("profiles")
@@ -199,9 +232,9 @@ export async function DELETE(request: NextRequest) {
   const { data: allowed, error: limitError } = await access.supabase.rpc("consume_api_rate_limit", { p_action: "admin:staff-duties" });
   if (limitError) return json({ error: "Staff scheduling is temporarily unavailable." }, 503);
   if (allowed !== true) return json({ error: "Too many requests. Please wait before trying again." }, 429);
-  let body: any;
+  let body: unknown;
   try { body = await request.json(); } catch { return json({ error: "Invalid request body." }, 400); }
-  if (typeof body?.assignment_id !== "string") return json({ error: "Assignment ID is required." }, 400);
+  if (!isRecord(body) || typeof body.assignment_id !== "string") return json({ error: "Assignment ID is required." }, 400);
   const admin = createAdminClient();
   try {
     const { data: assignment, error } = await admin.from("staff_assignments")
@@ -210,11 +243,12 @@ export async function DELETE(request: NextRequest) {
     if (!assignment) return json({ error: "Assignment not found." }, 404);
     if (assignment.status === "cancelled") return json({ success: true });
     if (new Date(assignment.starts_at).getTime() <= Date.now()) return json({ error: "An assignment that has started cannot be cancelled here. Create a replacement schedule instead." }, 409);
-    const members = (assignment as any).staff_assignment_members ?? [];
+    const assignmentRow = assignment as unknown as StaffAssignmentRow;
+    const members = assignmentRow.staff_assignment_members ?? [];
     const { error: updateError } = await admin.from("staff_assignments").update({ status: "cancelled" }).eq("id", body.assignment_id);
     if (updateError) throw updateError;
-    const historyRows = members.map((m: any) => ({
-      assignment_id: assignment.id, staff_id: m.staff_id, previous_duty: assignment.duty, new_duty: null,
+    const historyRows = members.map((member) => ({
+      assignment_id: assignment.id, staff_id: member.staff_id, previous_duty: assignment.duty, new_duty: null,
       action: "cancelled", changed_by: access.user.id, starts_at: assignment.starts_at, ends_at: assignment.ends_at,
     }));
     if (historyRows.length) {
