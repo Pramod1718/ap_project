@@ -1,0 +1,13 @@
+create index if not exists bill_items_bill_id_idx on public.bill_items (bill_id);
+create index if not exists bill_items_product_id_idx on public.bill_items (product_id);
+create index if not exists bills_customer_id_idx on public.bills (customer_id);
+create index if not exists customer_notifications_task_id_idx on public.customer_notifications (task_id);
+create index if not exists customer_order_events_task_id_idx on public.customer_order_events (task_id);
+create index if not exists inventory_department_id_idx on public.inventory (department_id);
+create index if not exists payments_confirmed_by_idx on public.payments (confirmed_by);
+create index if not exists shopping_cart_items_product_id_idx on public.shopping_cart_items (product_id);
+create index if not exists staff_assignment_history_changed_by_idx on public.staff_assignment_history (changed_by);
+create index if not exists staff_assignment_history_staff_id_idx on public.staff_assignment_history (staff_id);
+create index if not exists staff_assignments_created_by_idx on public.staff_assignments (created_by);
+create index if not exists staff_departments_department_id_idx on public.staff_departments (department_id);
+drop index if exists public.inventory_product_id_unique;
