@@ -29,12 +29,15 @@ async function authorize(request: NextRequest) {
   const supabase = await createClient();
   const result = await requireAdminAuthorization(supabase);
   if (!result.authorized) return { ok: false as const, response: json({ error: "Admin authorization required." }, result.status) };
-  return { ok: true as const };
+  return { ok: true as const, supabase };
 }
 
 export async function GET(request: NextRequest) {
   const access = await authorize(request);
   if (!access.ok) return access.response;
+  const { data: allowed, error: limitError } = await access.supabase.rpc("consume_api_rate_limit", { p_action: "admin:staff" });
+  if (limitError) return json({ error: "Staff service is temporarily unavailable." }, 503);
+  if (allowed !== true) return json({ error: "Too many requests. Please wait before trying again." }, 429);
   try {
     const admin = createAdminClient();
     const [{ data: profileRows, error: profileError }, { data: usersData, error: usersError }] = await Promise.all([
@@ -59,6 +62,9 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const access = await authorize(request);
   if (!access.ok) return access.response;
+  const { data: allowed, error: limitError } = await access.supabase.rpc("consume_api_rate_limit", { p_action: "admin:staff" });
+  if (limitError) return json({ error: "Staff service is temporarily unavailable." }, 503);
+  if (allowed !== true) return json({ error: "Too many requests. Please wait before trying again." }, 429);
   let body: unknown;
   try { body = await request.json(); } catch { return json({ error: "Invalid request body." }, 400); }
   if (typeof body !== "object" || body === null || Array.isArray(body)) return json({ error: "Invalid staff details." }, 400);
