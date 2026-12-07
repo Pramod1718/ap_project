@@ -94,6 +94,7 @@ export default function CounterDashboardPage() {
       setPaymentQueue(payload.payment_queue || []);
     }
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- this updates loading after the asynchronous dashboard request.
     setLoading(false);
   }, [router]);
 
