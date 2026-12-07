@@ -31,6 +31,7 @@ export default function NoDutyPage() {
     const { data, error: dutyError } = await supabase.rpc("get_my_active_staff_duty");
     if (dutyError) {
       setError("We could not check your current assignment. Please contact the administrator.");
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the asynchronous duty lookup has completed.
       setChecking(false);
       return;
     }
@@ -45,6 +46,7 @@ export default function NoDutyPage() {
       return;
     }
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the asynchronous duty lookup has completed.
     setChecking(false);
   }, [router]);
 
