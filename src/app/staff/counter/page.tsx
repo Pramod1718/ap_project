@@ -94,11 +94,11 @@ export default function CounterDashboardPage() {
       setPaymentQueue(payload.payment_queue || []);
     }
 
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- this updates loading after the asynchronous dashboard request.
     setLoading(false);
   }, [router]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- start the async refresh when this view mounts.
     void loadDashboard();
     const interval = window.setInterval(() => void loadDashboard(), 10000);
     return () => window.clearInterval(interval);
