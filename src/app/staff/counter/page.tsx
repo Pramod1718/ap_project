@@ -33,7 +33,6 @@ type BillItem = {
 type PaymentQueueBill = {
   bill_id: string;
   bill_number: number;
-  customer_id: string;
   cart_id: string;
   total_amount: number | string;
   currency: string;
