@@ -19,12 +19,15 @@ async function authorize(request: NextRequest) {
   const supabase = await createClient();
   const result = await requireAdminAuthorization(supabase);
   if (!result.authorized) return { ok: false as const, response: json({ error: "Admin MFA authorization required." }, result.status) };
-  return { ok: true as const, user: result.user };
+  return { ok: true as const, user: result.user, supabase };
 }
 
 export async function GET(request: NextRequest) {
   const access = await authorize(request);
   if (!access.ok) return access.response;
+  const { data: allowed, error: limitError } = await access.supabase.rpc("consume_api_rate_limit", { p_action: "admin:staff-duties" });
+  if (limitError) return json({ error: "Staff scheduling is temporarily unavailable." }, 503);
+  if (allowed !== true) return json({ error: "Too many requests. Please wait before trying again." }, 429);
   try {
     const admin = createAdminClient();
     const now = new Date().toISOString();
@@ -59,6 +62,9 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const access = await authorize(request);
   if (!access.ok) return access.response;
+  const { data: allowed, error: limitError } = await access.supabase.rpc("consume_api_rate_limit", { p_action: "admin:staff-duties" });
+  if (limitError) return json({ error: "Staff scheduling is temporarily unavailable." }, 503);
+  if (allowed !== true) return json({ error: "Too many requests. Please wait before trying again." }, 429);
   let body: any;
   try { body = await request.json(); } catch { return json({ error: "Invalid request body." }, 400); }
   const duty = body?.duty;
@@ -114,6 +120,9 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   const access = await authorize(request);
   if (!access.ok) return access.response;
+  const { data: allowed, error: limitError } = await access.supabase.rpc("consume_api_rate_limit", { p_action: "admin:staff-duties" });
+  if (limitError) return json({ error: "Staff scheduling is temporarily unavailable." }, 503);
+  if (allowed !== true) return json({ error: "Too many requests. Please wait before trying again." }, 429);
   let body: any;
   try { body = await request.json(); } catch { return json({ error: "Invalid request body." }, 400); }
   if (typeof body?.assignment_id !== "string") return json({ error: "Assignment ID is required." }, 400);
@@ -187,6 +196,9 @@ export async function PUT(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const access = await authorize(request);
   if (!access.ok) return access.response;
+  const { data: allowed, error: limitError } = await access.supabase.rpc("consume_api_rate_limit", { p_action: "admin:staff-duties" });
+  if (limitError) return json({ error: "Staff scheduling is temporarily unavailable." }, 503);
+  if (allowed !== true) return json({ error: "Too many requests. Please wait before trying again." }, 429);
   let body: any;
   try { body = await request.json(); } catch { return json({ error: "Invalid request body." }, 400); }
   if (typeof body?.assignment_id !== "string") return json({ error: "Assignment ID is required." }, 400);
