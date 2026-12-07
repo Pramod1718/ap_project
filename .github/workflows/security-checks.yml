@@ -57,3 +57,12 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-public-key
+
+      - name: Upload resolved dependency lockfile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocketmart-resolved-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 3
