@@ -126,6 +126,8 @@ type DashboardTaskRow = {
   requested_at: string;
   accepted_at: string | null;
   collected_at: string | null;
+  verified_at: string | null;
+  delivered_at: string | null;
   cart_items:
     | {
         product_id: string;
@@ -184,6 +186,8 @@ async function loadDashboardTasks(
     requested_at,
     accepted_at,
     collected_at,
+    verified_at,
+    delivered_at,
     cart_items!staff_tasks_cart_item_id_fkey(
       product_id,
       products!cart_items_product_id_fkey(name,image_url)
@@ -223,7 +227,7 @@ async function loadDashboardTasks(
 
       if (task.status === "pending") summary.counts.pending += 1;
       if (task.status === "accepted") summary.counts.accepted += 1;
-      if (task.status === "collected") summary.counts.collected += 1;
+      if (task.status === "verified" || task.status === "delivered") summary.counts.collected += 1;
       if (task.status === "cancelled") summary.counts.cancelled += 1;
 
       const counter = summary.counters.find(
@@ -232,7 +236,7 @@ async function loadDashboardTasks(
       if (counter) {
         if (task.status === "pending") counter.pending += 1;
         if (task.status === "accepted") counter.accepted += 1;
-        if (task.status === "collected") counter.collected += 1;
+        if (task.status === "verified" || task.status === "delivered") counter.collected += 1;
       }
 
       const cartItem = Array.isArray(task.cart_items)
@@ -258,7 +262,7 @@ async function loadDashboardTasks(
 
       if (
         task.assigned_staff_id &&
-        (task.accepted_at !== null || task.collected_at !== null)
+        (task.accepted_at !== null || task.verified_at !== null || task.delivered_at !== null)
       ) {
         summary.recentTasks.push(task);
       }
@@ -511,10 +515,10 @@ async function DashboardContent() {
 
   const activities: ActivityItem[] = activityTaskRows
     .map((task) => {
-      const isCollected = task.status === "collected";
+      const isVerified = task.status === "verified" || task.status === "delivered";
 
-      const timestamp = isCollected
-        ? task.collected_at
+      const timestamp = isVerified
+        ? task.delivered_at ?? task.verified_at ?? task.collected_at
         : task.accepted_at;
 
       if (!timestamp || !task.assigned_staff_id) return null;
@@ -523,8 +527,8 @@ async function DashboardContent() {
         id: task.id,
         staff_name:
           staffNames.get(task.assigned_staff_id) ?? "Staff member",
-        label: isCollected
-          ? "Completed a collection task"
+        label: isVerified
+          ? "Verified a collection task"
           : "Accepted a collection task",
         at: timestamp,
       };
