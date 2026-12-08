@@ -857,7 +857,7 @@ export default function AdminDashboard({ data }: { data: DashboardData }) {
                         {number(counter.collected)}
                       </p>
                       <p className="text-[8px] font-medium text-[#73766E]">
-                        Collected
+                        Verified
                       </p>
                     </div>
                   </div>
