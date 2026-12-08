@@ -830,9 +830,9 @@ export default function CustomerCartPage() {
                 </h2>
 
                 <p className="mt-3 text-sm leading-6 text-[#526157]">
-                  Confirm that you have finished shopping. You will then
-                  choose how you want to pay. Products still in your cart
-                  will not be included in the bill.
+                  Confirm that you have finished shopping. Your bill will
+                  be prepared for payment at the store counter. Products
+                  still in your cart will not be included in the bill.
                 </p>
 
                 <div className="mt-5 rounded-xl border border-[#B6A58A]/50 bg-white p-4 text-left">
@@ -860,7 +860,7 @@ export default function CustomerCartPage() {
                 <div className="mt-7 grid gap-3 sm:grid-cols-2">
                   <button
                     type="button"
-                    onClick={() => setCheckoutStep("payment-choice")}
+                    onClick={() => void submitCheckout()}
                     disabled={
                       checkoutBusy ||
                       submittedItems.length === 0 ||
@@ -868,7 +868,7 @@ export default function CustomerCartPage() {
                     }
                     className="min-h-12 rounded-full bg-[#355E3B] px-6 py-3 font-semibold text-white transition hover:bg-[#173B2F] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    I have completed shopping
+                    Generate bill for counter payment
                   </button>
 
                   <button
