@@ -131,12 +131,12 @@ export default function Home() {
             >
               Start Scanning
             </Link>
-            <a
-              href="#how-it-works"
+            <Link
+              href="/demo"
               className="inline-flex min-h-12 items-center justify-center rounded-full border border-[#B6A58A] px-6 text-sm font-medium text-[#355E3B] transition-colors hover:bg-white"
             >
               Watch Demo
-            </a>
+            </Link>
           </div>
           <p className="mt-6 text-xs leading-5 text-[#6B756D]">
             Built for your visit to the store. Not home delivery.
